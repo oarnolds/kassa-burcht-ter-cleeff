@@ -112,6 +112,8 @@ for (const width of [1280, 1180]) {
       expect(Math.abs(one.x - boxes[0]!.x), "under one another").toBeLessThan(1);
       expect(Math.abs(one.width - boxes[0]!.width), "equally wide").toBeLessThan(1);
     }
+    // Light orange, from the house style's peach: the colour must reach the page, not only the class.
+    expect(await buttons[0]!.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(252, 227, 203)");
     const amounts = await Promise.all(["€ 4,20", "€ 1.234,56", "€ 25,30"].map((amount) => box(page.getByText(amount, { exact: true }))));
     for (const one of amounts) expect(Math.abs(one.x + one.width - (amounts[0]!.x + amounts[0]!.width)), "the amounts end at one edge").toBeLessThan(1);
   });

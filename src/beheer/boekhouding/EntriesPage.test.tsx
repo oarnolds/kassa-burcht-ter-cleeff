@@ -7,7 +7,7 @@ import { accounts, base, entry } from "./ledger-test-data";
 const row = (name: RegExp) => within(screen.getByRole("link", { name }).closest("li")!);
 const attachment = (id: string) => ({ id, filename: `${id}.pdf`, contentType: "application/pdf", sizeBytes: 100, uploadedAt: "2026-11-26T10:00:00.000Z" });
 
-it("lists the entries of a year with their amount and a mark when changed", async () => {
+it("lists the entries of a year with their amount, without a mark when changed", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T10:00:00.000Z") });
   mockLoggedIn();
   mockApi({
@@ -20,7 +20,8 @@ it("lists the entries of a year with their amount and a mark when changed", asyn
   expect(first.getByText("7")).toBeInTheDocument();
   expect(first.getByText("04-01-2027")).toBeInTheDocument();
   expect(first.getByText("€ 412,80")).toBeInTheDocument();
-  expect(row(/Gecorrigeerd/).getByText("gewijzigd")).toBeInTheDocument();
+  // The penningmeester did not see what "gewijzigd" was for; the entry's own page keeps its history.
+  expect(row(/Gecorrigeerd/).queryByText("gewijzigd")).toBeNull();
   expect(calls("GET").some((c) => c.url.startsWith(`${base}/entries?year=2026`))).toBe(true);
 });
 
@@ -61,6 +62,10 @@ it("opens the attachment from the list, the entry when there are more, and offer
   expect(row(/Twee bonnen/).getByRole("link", { name: "2 bijlagen" })).toHaveAttribute("href", "/beheer/boekhouding/boekingen/e3");
   expect(row(/Zonder bon/).getByRole("button", { name: "Zoek bijlage" })).toBeInTheDocument();
   expect(row(/Met bon/).queryByRole("button", { name: "Zoek bijlage" })).toBeNull();
+  // Light orange: still to find; green: there.
+  expect(row(/Zonder bon/).getByRole("button", { name: "Zoek bijlage" })).toHaveClass("bg-peach");
+  expect(row(/Met bon/).getByRole("link", { name: "Bijlage" })).toHaveClass("bg-green");
+  expect(row(/Twee bonnen/).getByRole("link", { name: "2 bijlagen" })).toHaveClass("bg-green");
 });
 
 it("finds files in Gmail, keeps the one picked with the entry, and then shows Bijlage", async () => {

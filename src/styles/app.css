@@ -10,6 +10,9 @@
   --color-green-dark: #566E1F;
   --color-redbrown: #853F21;
   --color-sand: #E0E1DA;
+  /* Light orange for what still waits on the penningmeester, such as Zoek bijlage. */
+  --color-peach: #FCE3CB;
+  --color-peach-dark: #E59A55;
 }
 
 html,

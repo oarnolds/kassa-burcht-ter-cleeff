@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from "react";
 
-type Variant = "primary" | "secondary" | "danger" | "ghost";
+type Variant = "primary" | "secondary" | "danger" | "ghost" | "todo";
 type Size = "md" | "lg";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size };
@@ -11,6 +11,8 @@ const variants: Record<Variant, string> = {
   secondary: "bg-white text-ink font-semibold border-2 border-ink enabled:active:bg-sand",
   danger: "bg-redbrown text-white font-semibold border-2 border-redbrown enabled:active:opacity-80",
   ghost: "bg-transparent text-ink font-semibold border-2 border-transparent enabled:active:bg-sand",
+  /** Light orange: something still to do, such as Zoek bijlage. */
+  todo: "bg-peach text-ink font-semibold border-2 border-peach-dark enabled:active:opacity-80",
 };
 
 const sizes: Record<Size, string> = {

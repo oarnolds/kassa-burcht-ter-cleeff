@@ -4,7 +4,7 @@ import { LEDGER_START, type Entry, type LedgerAccount } from "../../../shared/le
 import { formatEuro } from "../../../shared/money";
 import { formatDateNl } from "../../../shared/time";
 import { Button } from "../../ui/Button";
-import { Loaded, PageTitle, Section, count, field, pillLink, today } from "../parts";
+import { Loaded, PageTitle, Section, count, field, today } from "../parts";
 import { useAdminData } from "../useAdmin";
 import { AmountField } from "./AmountField";
 import { EntryForm } from "./EntryForm";
@@ -74,6 +74,10 @@ function Filters({ accounts, value, onChange }: { accounts: LedgerAccount[]; val
   );
 }
 
+/** Green: the entry has its attachment. As wide and as high as the light-orange Zoek bijlage beside it. */
+const attachmentLink =
+  "inline-flex min-h-11 items-center justify-center rounded-full border-2 border-green bg-green px-5 py-2 font-semibold text-white active:bg-green-dark";
+
 /** Search the entries of a year, and make a new one. */
 export function EntriesPage() {
   const api = useLedgerWrites();
@@ -133,19 +137,18 @@ export function EntriesPage() {
                         <span className="w-10 font-semibold tabular-nums">{entry.number}</span>
                         <span className="tabular-nums text-ink/70">{formatDateNl(entry.date)}</span>
                         <span className="min-w-0 flex-1 text-lg">{entry.description}</span>
-                        {entry.changed && <span className="rounded-full bg-sand px-3 py-1 text-sm font-semibold">gewijzigd</span>}
                       </Link>
                       {/* Directly left of the amount, as the penningmeester asked: the file, or the way to find it. */}
                       {entry.attachments.length === 1 ? (
-                        <a className={`${pillLink} sm:w-full`} href={ledgerPath.attachment(entry.attachments[0]!.id)} target="_blank" rel="noopener">
+                        <a className={`${attachmentLink} sm:w-full`} href={ledgerPath.attachment(entry.attachments[0]!.id)} target="_blank" rel="noopener">
                           Bijlage
                         </a>
                       ) : entry.attachments.length > 1 ? (
-                        <Link className={`${pillLink} sm:w-full`} to={entryRoute(entry.id)}>
+                        <Link className={`${attachmentLink} sm:w-full`} to={entryRoute(entry.id)}>
                           {count(entry.attachments.length, "bijlage", "bijlagen")}
                         </Link>
                       ) : (
-                        <Button className="sm:w-full" aria-expanded={searching === entry.id} onClick={() => setSearching(searching === entry.id ? null : entry.id)}>
+                        <Button variant="todo" className="sm:w-full" aria-expanded={searching === entry.id} onClick={() => setSearching(searching === entry.id ? null : entry.id)}>
                           Zoek bijlage
                         </Button>
                       )}
