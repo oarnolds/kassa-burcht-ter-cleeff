@@ -10,6 +10,7 @@ import { adminLedger } from "./routes/admin-ledger";
 import { adminLedgerAssets } from "./routes/admin-ledger-assets";
 import { adminLedgerBank } from "./routes/admin-ledger-bank";
 import { adminLedgerGmail } from "./routes/admin-ledger-gmail";
+import { adminMollieOnline } from "./routes/admin-mollie-online";
 import { adminLedgerBudget } from "./routes/admin-ledger-budget";
 import { adminLedgerEboekhouden } from "./routes/admin-ledger-eboekhouden";
 import { adminLedgerMollie } from "./routes/admin-ledger-mollie";
@@ -59,6 +60,7 @@ app.route("/api/admin", adminStock);
 app.route("/api/admin", adminReports);
 app.route("/api/admin", adminMaintenance);
 app.route("/api/admin", adminPin);
+app.route("/api/admin", adminMollieOnline);
 // Boekhouding: its own prefix, behind the same login.
 app.route("/api/admin/boekhouding", adminLedgerBank);
 app.route("/api/admin/boekhouding", adminLedgerMollie);

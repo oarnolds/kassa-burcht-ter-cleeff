@@ -3,6 +3,7 @@ import { formatDateNl, monthOf } from "../../shared/time";
 import type { DayReport, MonthReport } from "../../shared/types";
 import { Button } from "../ui/Button";
 import { Breakdowns, DaysTable } from "../reports/ReportTables";
+import { MollieOnline } from "./MollieOnline";
 import { Card, Loaded, PageTitle, TotalsBlock, field, pillLink, textLink, today } from "./parts";
 import { useAdminData } from "./useAdmin";
 
@@ -83,6 +84,7 @@ function MonthView({ month }: { month: string }) {
           </>
         )}
       </Loaded>
+      <MollieOnline year={Number(month.slice(0, 4))} />
     </>
   );
 }

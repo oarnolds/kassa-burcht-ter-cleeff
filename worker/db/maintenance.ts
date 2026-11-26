@@ -36,6 +36,8 @@ const LEDGER_TABLES: [table: string, order: string, columns?: string][] = [
   ["assets", "created_at, id"],
   ["budget_sources", "year"],
   ["budget_lines", "year, account_code"],
+  // Not of the boekhouding, but kept with it: the online sales read from Mollie's export (Rapporten).
+  ["mollie_online", "paid_on, id"],
 ];
 
 export const IN_USE_KEY = "in_use_since";

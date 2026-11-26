@@ -179,3 +179,8 @@ export type PinSettings = {
   terminals: PinTerminal[];
   problem: "no_key" | "unauthorized" | "unreachable" | null;
 };
+
+/** "Online via Mollie" at Rapporten: a month's website and QR-code sales, net of refunds, per kind. */
+export type MollieOnlineMonth = { month: string; entreeCents: number; lidmaatschapCents: number; verhuurCents: number; overigCents: number; tickets: number };
+/** A year of it: only months with sales; `lastDate`: the last day read in, null when nothing is. */
+export type MollieOnlineYear = { year: number; count: number; lastDate: string | null; months: MollieOnlineMonth[] };

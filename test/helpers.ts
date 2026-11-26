@@ -124,6 +124,7 @@ const TABLES = [
   "mollie_rules",
   "bank_consents",
   "gmail_links",
+  "mollie_online",
   "category_accounts",
   "comparison_figures",
   "bank_lines",
