@@ -124,6 +124,31 @@ it("says when Gmail found nothing, and explains a refusal", async () => {
   expect(screen.getAllByRole("region", { name: "Gevonden in Gmail" })).toHaveLength(1);
 });
 
+it("lets the penningmeester pick the invoice on this computer when Gmail found nothing", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T10:00:00.000Z") });
+  mockLoggedIn();
+  let added = false;
+  mockApi({
+    [`${base}/accounts`]: accounts,
+    [`${base}/entries`]: () => [entry({ id: "e1", number: 1, description: "Huur", attachments: added ? [attachment("a7")] : [] })],
+    [`${base}/entries/e1/gmail`]: { candidates: [] },
+    [`POST ${base}/entries/e1/attachments`]: () => {
+      added = true;
+      return [201, attachment("a7")];
+    },
+  });
+  renderAt("/beheer/boekhouding/boekingen");
+  await screen.findByRole("link", { name: /Huur/ });
+  await user().click(row(/Huur/).getByRole("button", { name: "Zoek bijlage" }));
+  expect(await screen.findByText("Niets gevonden in Gmail rond deze datum.")).toBeInTheDocument();
+  const input = screen.getByLabelText("Kies op deze computer");
+  expect(input).toHaveAttribute("accept", "application/pdf,image/jpeg,image/png");
+  await user().upload(input, new File(["%PDF"], "factuur-huur.pdf", { type: "application/pdf" }));
+  await waitFor(() => expect(calls("POST").filter((c) => c.url === `${base}/entries/e1/attachments`)).toHaveLength(1));
+  expect(await screen.findByRole("link", { name: "Bijlage" })).toHaveAttribute("href", `${base}/attachments/a7`);
+  expect(screen.queryByRole("region", { name: "Gevonden in Gmail" })).toBeNull();
+});
+
 it("searches with the filters", async () => {
   mockLoggedIn();
   mockApi({ [`${base}/accounts`]: accounts, [`${base}/entries`]: [] });

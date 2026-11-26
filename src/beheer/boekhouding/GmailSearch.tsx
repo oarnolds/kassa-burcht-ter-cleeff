@@ -4,11 +4,15 @@ import { formatDateNl } from "../../../shared/time";
 import { Button } from "../../ui/Button";
 import { useToast } from "../../ui/Toast";
 import { Problem } from "../parts";
+import { AttachmentButton } from "./AttachmentButton";
 import { explainWrite, useLedgerWrites } from "./ledger-api";
 
 type Found = { kind: "busy" } | { kind: "done"; candidates: GmailCandidate[] } | { kind: "problem"; text: string };
 
-/** "Zoek bijlage": what Gmail has around the entry's date. Nothing is kept until the penningmeester picks a file. */
+/**
+ * "Zoek bijlage": what Gmail has around the entry's date, and a file on this computer when Gmail has not got it.
+ * Nothing is kept until the penningmeester picks a file.
+ */
 export function GmailSearch({ entryId, onAdded, onClose }: { entryId: string; onAdded(): void; onClose(): void }) {
   const api = useLedgerWrites();
   const toast = useToast();
@@ -31,6 +35,17 @@ export function GmailSearch({ entryId, onAdded, onClose }: { entryId: string; on
     setAdding(true);
     setProblem(null);
     const answer = await api.attachFromGmail(entryId, { messageId: candidate.messageId, partId: candidate.partId });
+    setAdding(false);
+    if (!answer.ok) return setProblem(explainWrite(answer.status, answer.error));
+    toast.show("Bijlage toegevoegd.");
+    onAdded();
+  };
+
+  /** Not in Gmail: the file the penningmeester picks on this computer, for instance from Downloads. */
+  const upload = async (file: File) => {
+    setAdding(true);
+    setProblem(null);
+    const answer = await api.addAttachment(entryId, file);
     setAdding(false);
     if (!answer.ok) return setProblem(explainWrite(answer.status, answer.error));
     toast.show("Bijlage toegevoegd.");
@@ -68,6 +83,10 @@ export function GmailSearch({ entryId, onAdded, onClose }: { entryId: string; on
           ))}
         </ul>
       )}
+      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-sand pt-3">
+        <p className="text-ink/70">Staat de factuur op deze computer, bijvoorbeeld in Downloads?</p>
+        <AttachmentButton label="Kies op deze computer" onPick={(file) => void upload(file)} disabled={adding} />
+      </div>
       {problem && <Problem>{problem}</Problem>}
     </section>
   );
