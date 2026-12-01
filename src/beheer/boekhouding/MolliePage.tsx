@@ -1,7 +1,8 @@
+import { useId } from "react";
 import { useSearchParams } from "react-router";
 import { type LedgerAccount, MOLLIE_START, type MollieMonth } from "../../../shared/ledger-types";
 import { formatEuro } from "../../../shared/money";
-import { formatDateNl, monthOf } from "../../../shared/time";
+import { monthOf } from "../../../shared/time";
 import { Button } from "../../ui/Button";
 import { Loaded, PageTitle, Section, amount, cell, table, tableScroll, today } from "../parts";
 import { useAdminData } from "../useAdmin";
@@ -17,8 +18,10 @@ function shiftMonth(month: string, by: number): string {
   return new Date(Date.UTC(year!, number! - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
-/** Rows of a label and an amount; "Geen." without any. */
-function Amounts({ rows }: { rows: { key: string; label: string; cents: number }[] }) {
+type Row = { key: string; label: string; cents: number };
+
+/** Rows of a label and an amount, with a total under them when asked; "Geen." without any. */
+function Amounts({ rows, total = false }: { rows: Row[]; total?: boolean }) {
   if (rows.length === 0) return <p className="px-2 text-ink/70 sm:px-3">Geen.</p>;
   return (
     <div className={tableScroll}>
@@ -30,9 +33,38 @@ function Amounts({ rows }: { rows: { key: string; label: string; cents: number }
               <td className={amount}>{formatEuro(row.cents)}</td>
             </tr>
           ))}
+          {total && (
+            <tr className="border-t-2 border-ink/30 font-bold">
+              <td className={cell}>Totaal</td>
+              <td className={amount}>{formatEuro(rows.reduce((sum, row) => sum + row.cents, 0))}</td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * Where a payment of the website or the QR code came in, by the account the Mollie rules gave it: joining and
+ * renting are on the website (lidm, verl, reserver, verhuur), entry tickets come through the QR code (dagkaart,
+ * dagticket). An account of neither, from a rule made later, stands under Overig.
+ */
+const CHANNELS = [
+  { title: "Website (lid worden en huur)", accounts: ["8000", "8004", "8010"] },
+  { title: "QR-code (entreetickets)", accounts: ["8012"] },
+];
+
+/** One way in: a small heading, its accounts and their total, a region of that name. */
+function Channel({ title, rows }: { title: string; rows: Row[] }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="mt-3 first:mt-0">
+      <h3 id={id} className="px-2 font-bold sm:px-3">
+        {title}
+      </h3>
+      <Amounts rows={rows} total />
+    </section>
   );
 }
 
@@ -48,17 +80,23 @@ function MonthView({ data, names }: { data: MollieMonth; names: Map<string, stri
           ]}
         />
       </Section>
-      {/* No "Alleen in de kassa": the kassa books a pin sale only once the server has read at Mollie that it was paid. */}
-      <Section title="Alleen bij Mollie" note="Een pinbetaling zonder verkoop in de kassa.">
-        <Amounts rows={data.onlyAtMollie.map((payment) => ({ key: payment.paymentId, label: formatDateNl(payment.date), cents: payment.amountCents }))} />
-      </Section>
+      {/* No "Alleen in de kassa" or "Alleen bij Mollie": the kassa books a pin sale only once the server has read at
+          Mollie that it was paid, and nobody takes a payment on the terminal without the kassa. */}
       <Section title="Overige betalingen" note="Website en QR-code, per rekening.">
-        <Amounts
-          rows={data.otherByAccount.map((row) => {
-            const name = names.get(row.accountCode);
-            return { key: row.accountCode, label: name ? `${row.accountCode} ${name}` : row.accountCode, cents: row.cents };
-          })}
-        />
+        {data.otherByAccount.length === 0 ? (
+          <Amounts rows={[]} />
+        ) : (
+          [...CHANNELS, { title: "Overig", accounts: null }].map((channel) => {
+            const rows = data.otherByAccount
+              .filter((row) => (channel.accounts ? channel.accounts.includes(row.accountCode) : !CHANNELS.some((one) => one.accounts.includes(row.accountCode))))
+              .map((row) => {
+                const name = names.get(row.accountCode);
+                return { key: row.accountCode, label: name ? `${row.accountCode} ${name}` : row.accountCode, cents: row.cents };
+              });
+            // Overig only when a rule gave an account of neither way in.
+            return channel.accounts || rows.length > 0 ? <Channel key={channel.title} title={channel.title} rows={rows} /> : null;
+          })
+        )}
       </Section>
       <Section title="Kosten" note="Wat Mollie inhield op de uitbetalingen van deze maand.">
         <Amounts rows={[{ key: "costs", label: "Kosten Mollie", cents: data.costsCents }]} />

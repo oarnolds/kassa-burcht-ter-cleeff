@@ -335,9 +335,11 @@ Staat bij een regel in Te boeken "wacht op Mollie", dan kent de app die uitbetal
 De pagina **Mollie** laat per maand zien (met **Vorige maand** en **Volgende maand**):
 
 - **Pin**: de pin in de kassa naast de pin bij Mollie.
-- **Alleen bij Mollie**: een pinbetaling op de terminal zonder verkoop in de kassa, bijvoorbeeld een proefbetaling van vóór de ingebruikname. Andersom kan niet: de kassa boekt een pinverkoop pas als de server bij Mollie heeft gelezen dat er is betaald.
-- **Overige betalingen** per rekening, en de **Kosten** die Mollie inhield.
+- **Overige betalingen**, gesplitst in **Website (lid worden en huur)**: 8000 Contributie particulier en 8010 Verhuur, en **QR-code (entreetickets)**: 8012 Entree, elk per rekening met een totaal. Een rekening die bij geen van beide hoort (van een latere regel voor Mollie) staat onder **Overig**.
+- De **Kosten** die Mollie inhield.
 - **Saldo**: het saldo bij Mollie naast 1030 in de boekhouding. **Onderweg naar ING** is een uitbetaling die Mollie al heeft gedaan maar die nog niet op ING staat; dat is geen verschil. Een echt verschil staat in rood, bijvoorbeeld als Mollie de aankoop van een terminal van het saldo heeft gehaald. Dat boek je zelf met een **Nieuwe boeking**.
+
+Er staat geen lijst van pinbetalingen die alleen in de kassa of alleen bij Mollie staan: de kassa boekt een pinverkoop pas als de server bij Mollie heeft gelezen dat er is betaald, en er wordt niet op de terminal gepind buiten de kassa om. Verschillen zie je bij **Pin**, waar beide bedragen naast elkaar staan.
 
 ### Toestellen en afschrijving
 

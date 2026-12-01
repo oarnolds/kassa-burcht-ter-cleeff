@@ -12,14 +12,17 @@ const month = (extra: Partial<MollieMonth> = {}): MollieMonth => ({
   onlyAtMollie: [{ paymentId: "tr_extra", date: "2027-03-23", amountCents: 500 }],
   otherByAccount: [
     { accountCode: "8000", cents: 3200 },
+    { accountCode: "8010", cents: 7500 },
     { accountCode: "8012", cents: 320 },
+    { accountCode: "8025", cents: 1000 },
   ],
   costsCents: 238,
   balance: { ledgerCents: 3520, mollieCents: 3320, inTransitCents: 0, differenceCents: 200 },
   ...extra,
 });
 
-const named = [...accounts, { code: "8000", name: "Contributie particulier", kind: "income" as const, money: false, hidden: false, formerly: ["8000"] }];
+const income = (code: string, name: string) => ({ code, name, kind: "income" as const, money: false, hidden: false, formerly: [code] });
+const named = [...accounts, income("8000", "Contributie particulier"), income("8010", "Verhuur"), income("8025", "Donaties")];
 
 it("shows the month's pin, the differences and the balance", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-04-10T10:00:00.000Z") });
@@ -50,10 +53,20 @@ it("shows the month's pin, the differences and the balance", async () => {
     // The kassa books a pin sale only once the server has read at Mollie that it was paid: one without a payment at
     // Mollie does not happen, so the page does not ask after it.
     expect(screen.queryByRole("region", { name: "Alleen in de kassa" })).not.toBeInTheDocument();
-    expect(rowIn("Alleen bij Mollie", "23-03-2027").getByText("€ 5,00")).toBeInTheDocument();
-    expect(rowIn("Overige betalingen", "8000 Contributie particulier").getByText("€ 32,00")).toBeInTheDocument();
+    // Every pin payment goes through the kassa: the page does not ask after one at Mollie only either.
+    expect(screen.queryByRole("region", { name: "Alleen bij Mollie" })).not.toBeInTheDocument();
+    // The other payments by where they came in: the website (joining, renting) and the QR code (entry tickets).
+    const website = "Website (lid worden en huur)";
+    expect(rowIn(website, "8000 Contributie particulier").getByText("€ 32,00")).toBeInTheDocument();
+    expect(rowIn(website, "8010 Verhuur").getByText("€ 75,00")).toBeInTheDocument();
+    expect(rowIn(website, "Totaal").getByText("€ 107,00")).toBeInTheDocument();
     // An account whose name is not known is shown by its number.
-    expect(rowIn("Overige betalingen", "8012").getByText("€ 3,20")).toBeInTheDocument();
+    expect(rowIn("QR-code (entreetickets)", "8012").getByText("€ 3,20")).toBeInTheDocument();
+    expect(rowIn("QR-code (entreetickets)", "Totaal").getByText("€ 3,20")).toBeInTheDocument();
+    // An account of neither, by a rule made later, is not lost.
+    expect(rowIn("Overig", "8025 Donaties").getByText("€ 10,00")).toBeInTheDocument();
+    const other = within(screen.getByRole("region", { name: "Overige betalingen" }));
+    expect(other.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Overige betalingen", website, "QR-code (entreetickets)", "Overig"]);
     expect(rowIn("Kosten", "Kosten Mollie").getByText("€ 2,38")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Saldo" })).getByText("verschil € 2,00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Volgende maand" })).toBeEnabled();
@@ -70,7 +83,6 @@ it("says so when there are no differences", async () => {
   });
   renderAt("/beheer/boekhouding/mollie?maand=2027-03");
   expect(await screen.findByText("Saldo bij Mollie € 33,20, in de boekhouding € 33,20")).toBeInTheDocument();
-  expect(within(screen.getByRole("region", { name: "Alleen bij Mollie" })).getByText("Geen.")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Overige betalingen" })).getByText("Geen.")).toBeInTheDocument();
   expect(screen.queryByText(/verschil/)).not.toBeInTheDocument();
 });
