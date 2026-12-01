@@ -337,7 +337,7 @@ De pagina **Mollie** laat per maand zien (met **Vorige maand** en **Volgende maa
 - **Pin**: de pin in de kassa naast de pin bij Mollie.
 - **Overige betalingen**, gesplitst in **Website (lid worden en huur)**: 8000 Contributie particulier en 8010 Verhuur, en **QR-code (entreetickets)**: 8012 Entree, elk per rekening met een totaal. Een rekening die bij geen van beide hoort (van een latere regel voor Mollie) staat onder **Overig**.
 - De **Kosten** die Mollie inhield.
-- **Saldo**: het saldo bij Mollie naast 1030 in de boekhouding. **Onderweg naar ING** is een uitbetaling die Mollie al heeft gedaan maar die nog niet op ING staat; dat is geen verschil. Een echt verschil staat in rood, bijvoorbeeld als Mollie de aankoop van een terminal van het saldo heeft gehaald. Dat boek je zelf met een **Nieuwe boeking**.
+- **Saldo**: het saldo bij Mollie naast 1030 in de boekhouding. **Onderweg naar ING** is een uitbetaling die Mollie al heeft gedaan maar die nog niet op ING staat; dat is geen verschil. **Kosten al ingehouden door Mollie** zijn de transactiekosten die Mollie bij elke betaling meteen van het saldo afhaalt; de app boekt ze pas bij de uitbetaling op 4511 Bankkosten, dus ook dat is geen verschil. De app leest die kosten elke nacht bij Mollie, samen met het saldo. Een echt verschil staat in rood, bijvoorbeeld als Mollie de aankoop van een terminal van het saldo heeft gehaald. Dat boek je zelf met een **Nieuwe boeking**.
 
 Er staat geen lijst van pinbetalingen die alleen in de kassa of alleen bij Mollie staan: de kassa boekt een pinverkoop pas als de server bij Mollie heeft gelezen dat er is betaald, en er wordt niet op de terminal gepind buiten de kassa om. Verschillen zie je bij **Pin**, waar beide bedragen naast elkaar staan.
 

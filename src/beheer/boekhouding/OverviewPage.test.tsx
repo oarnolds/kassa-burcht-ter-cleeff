@@ -193,6 +193,25 @@ it("shows a payout on its way to ING with Mollie, and only the rest as a differe
   expect(screen.getByRole("link", { name: `Mollie wijkt ${formatEuro(250)} af van de boekhouding` })).toBeInTheDocument();
 });
 
+it("names the costs Mollie has already withheld with Mollie, not as a difference", async () => {
+  mockLoggedIn();
+  const mollie = moneyAccount({
+    accountCode: "1030",
+    name: "Mollie",
+    identifier: null,
+    source: "mollie",
+    ledgerCents: 9860,
+    bank: { date: "2026-11-30", balanceCents: 8391, withheldCents: 1469 },
+    differenceCents: 0,
+  });
+  mockApi({ [`${base}/overview`]: overview({ moneyAccounts: [mollie], mollieDifferenceCents: 0, mollieInTransitCents: 0 }) });
+  renderAt("/beheer/boekhouding");
+  const item = await screen.findByRole("listitem", { name: "Mollie" });
+  expect(item).toHaveTextContent("Kosten al ingehouden door Mollie € 14,69");
+  expect(item).not.toHaveTextContent("verschil");
+  expect(screen.queryByText(/Mollie wijkt/)).not.toBeInTheDocument();
+});
+
 it("shows until when ING is linked, always while ING betaal is automatic", async () => {
   mockLoggedIn();
   mockApi({ [`${base}/overview`]: withSource("enable_banking", soon(90)) });

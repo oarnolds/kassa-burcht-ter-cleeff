@@ -41,6 +41,11 @@ export type MollieRead = {
   /** Payouts that are still open or were settled at or after `fromIso`. `costsCents` is the gross of all costs, as Mollie signs them. */
   settlementsSince(fromIso: string): Promise<MollieResult<MollieSettlementRow[]>>;
   primaryBalance(): Promise<MollieResult<{ availableCents: number; pendingCents: number }>>;
+  /**
+   * The costs Mollie has withheld from the balance since its last payout: the gross of the open payout's costs
+   * (`GET /v2/settlements/open`, settlements.read). 0 when there is no open payout.
+   */
+  openSettlementCosts(): Promise<MollieResult<number>>;
 };
 
 type Raw = Record<string, any>;
@@ -324,6 +329,18 @@ export function mollieReadFor(env: Env): MollieRead | null {
         return relevant;
       }, budget);
       return result.ok ? { ok: true, data: rows } : result;
+    },
+
+    async openSettlementCosts() {
+      const result = await call("/settlements/open");
+      if (!result.ok) return result.failure === "not_found" ? { ok: true, data: 0 } : result;
+      try {
+        const raw = need(isRecord(result.data) ? result.data : null);
+        return { ok: true, data: Math.abs(cents(costsOf(raw.periods))) };
+      } catch (error) {
+        if (error instanceof Unreadable) return UNREADABLE;
+        throw error;
+      }
     },
 
     async primaryBalance() {

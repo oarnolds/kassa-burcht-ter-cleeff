@@ -124,7 +124,16 @@ export async function syncMolliePayments(env: Env, now: Date): Promise<"ok" | "s
 
     const balance = await client.primaryBalance();
     if (!balance.ok) return failed(describeFailure(balance));
-    await recordBalance(db, MOLLIE, { date: balanceDate(now), cents: balance.data.availableCents + balance.data.pendingCents }, "mollie");
+    // The costs Mollie has kept from that balance and not paid out yet: no failure of the night when Mollie does not
+    // say, then nothing counts as withheld and the difference shows them as before.
+    const withheld = await client.openSettlementCosts();
+    if (!withheld.ok) console.error("mollie open settlement failed", describeFailure(withheld));
+    await recordBalance(
+      db,
+      MOLLIE,
+      { date: balanceDate(now), cents: balance.data.availableCents + balance.data.pendingCents, withheldCents: withheld.ok ? withheld.data : null },
+      "mollie",
+    );
     await autoBook(db, now);
     return "ok";
   } catch (error) {
@@ -495,6 +504,7 @@ export async function mollieMonth(db: D1Database, month: string, now: Date = new
       ledgerCents: account?.ledgerCents ?? 0,
       mollieCents: account?.bank?.balanceCents ?? null,
       inTransitCents,
+      withheldCents: account?.bank?.withheldCents ?? 0,
       differenceCents: account?.differenceCents ?? null,
     },
   };

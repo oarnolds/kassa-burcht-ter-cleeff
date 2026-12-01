@@ -106,6 +106,9 @@ export function OverviewPage() {
                     {account.accountCode === "1030" && o.mollieInTransitCents > 0 && (
                       <span className="text-ink/70">{`Onderweg naar ING ${formatEuro(o.mollieInTransitCents)}`}</span>
                     )}
+                    {(account.bank?.withheldCents ?? 0) > 0 && (
+                      <span className="text-ink/70">{`Kosten al ingehouden door Mollie ${formatEuro(account.bank!.withheldCents!)}`}</span>
+                    )}
                     {account.differenceCents !== null && account.differenceCents !== 0 && (
                       <span className="flex flex-wrap gap-x-2">
                         <span className={red}>{`verschil ${formatEuro(account.differenceCents)}`}</span>

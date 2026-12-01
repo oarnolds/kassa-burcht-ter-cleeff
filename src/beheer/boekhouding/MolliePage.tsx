@@ -108,6 +108,13 @@ function MonthView({ data, names }: { data: MollieMonth; names: Map<string, stri
             : `Saldo bij Mollie ${formatEuro(balance.mollieCents)}, in de boekhouding ${formatEuro(balance.ledgerCents)}`}
         </p>
         {balance.inTransitCents > 0 && <p className="mt-1 px-2 sm:px-3">{`Onderweg naar ING ${formatEuro(balance.inTransitCents)}`}</p>}
+        {/* Mollie takes its fees from the balance as payments come in; the app books them with the payout. No difference. */}
+        {balance.withheldCents > 0 && (
+          <>
+            <p className="mt-1 px-2 sm:px-3">{`Kosten al ingehouden door Mollie ${formatEuro(balance.withheldCents)}`}</p>
+            <p className="px-2 text-ink/70 sm:px-3">Die boekt de app bij de uitbetaling op 4511 Bankkosten.</p>
+          </>
+        )}
         {balance.differenceCents !== null && balance.differenceCents !== 0 && (
           <>
             <p className="mt-1 px-2 font-semibold text-redbrown sm:px-3">{`verschil ${formatEuro(balance.differenceCents)}`}</p>

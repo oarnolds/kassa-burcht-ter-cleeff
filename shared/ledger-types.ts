@@ -105,7 +105,8 @@ export type MoneyAccount = {
   identifier: string | null;
   source: MoneySource;
   ledgerCents: number;
-  bank: { date: string; balanceCents: number } | null;
+  /** `withheldCents`: Mollie only, when it had withheld costs it has not paid out yet; the app books them with the payout. */
+  bank: { date: string; balanceCents: number; withheldCents?: number } | null;
   differenceCents: number | null;
 };
 
@@ -152,7 +153,7 @@ export type MollieMonth = {
   onlyAtMollie: { paymentId: string; date: string; amountCents: number }[];
   otherByAccount: { accountCode: string; cents: number }[];
   costsCents: number;
-  balance: { ledgerCents: number; mollieCents: number | null; inTransitCents: number; differenceCents: number | null };
+  balance: { ledgerCents: number; mollieCents: number | null; inTransitCents: number; withheldCents: number; differenceCents: number | null };
 };
 
 export type NightlyStep = "kassa" | "ing" | "mollie";

@@ -209,19 +209,26 @@ export async function importLines(
 function balanceStatement(
   db: D1Database,
   accountCode: string,
-  balance: { date: string; cents: number },
+  balance: { date: string; cents: number; withheldCents?: number | null },
   origin: string,
 ): D1PreparedStatement | null {
   if (balance.date < FIRST_BALANCE_DATE) return null;
   return db
     .prepare(
-      `INSERT INTO bank_balances (account_code, date, balance_cents, origin) VALUES (?1, ?2, ?3, ?4)
-       ON CONFLICT (account_code, date) DO UPDATE SET balance_cents = excluded.balance_cents, origin = excluded.origin`,
+      `INSERT INTO bank_balances (account_code, date, balance_cents, origin, withheld_cents) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT (account_code, date) DO UPDATE SET balance_cents = excluded.balance_cents, origin = excluded.origin,
+         withheld_cents = excluded.withheld_cents`,
     )
-    .bind(accountCode, balance.date, balance.cents, origin);
+    .bind(accountCode, balance.date, balance.cents, origin, balance.withheldCents ?? null);
 }
 
-export async function recordBalance(db: D1Database, accountCode: string, balance: { date: string; cents: number }, origin: string): Promise<void> {
+/** `withheldCents`: Mollie's costs withheld from that balance and not paid out yet; null when Mollie did not say (a bank: always). */
+export async function recordBalance(
+  db: D1Database,
+  accountCode: string,
+  balance: { date: string; cents: number; withheldCents?: number | null },
+  origin: string,
+): Promise<void> {
   await balanceStatement(db, accountCode, balance, origin)?.run();
 }
 
@@ -285,6 +292,7 @@ type AccountRow = {
   source: MoneySource;
   bank_date: string | null;
   bank_cents: number | null;
+  withheld_cents: number | null;
   ledger_cents: number;
 };
 
@@ -299,7 +307,7 @@ const LAST_DATE = "9999-12-31";
 function accountsQuery(db: D1Database, today: string, code: string | null, upTo = LAST_DATE): D1PreparedStatement {
   return db
     .prepare(
-      `SELECT m.account_code, a.name, m.identifier, m.source, b.date AS bank_date, b.balance_cents AS bank_cents,
+      `SELECT m.account_code, a.name, m.identifier, m.source, b.date AS bank_date, b.balance_cents AS bank_cents, b.withheld_cents,
          CASE WHEN b.date < ?3
            THEN COALESCE((SELECT SUM(l.amount_cents) FROM ledger_lines l JOIN ledger_entries e ON e.id = l.entry_id
                           WHERE l.account_code = m.account_code AND e.source = 'opening' AND e.source_ref = ?4), 0)
@@ -316,15 +324,22 @@ function accountsQuery(db: D1Database, today: string, code: string | null, upTo 
     .bind(today, code, LEDGER_START, FIRST_OPENING_REF, upTo);
 }
 
-const toMoneyAccount = (row: AccountRow): MoneyAccount => ({
-  accountCode: row.account_code,
-  name: row.name,
-  identifier: row.identifier,
-  source: row.source,
-  ledgerCents: row.ledger_cents,
-  bank: row.bank_date === null ? null : { date: row.bank_date, balanceCents: row.bank_cents! },
-  differenceCents: row.bank_date === null ? null : row.ledger_cents - row.bank_cents!,
-});
+/**
+ * An account next to its bank. For Mollie the costs it has withheld and not paid out yet are left out of the
+ * difference (as the payouts on their way are, below): 1030 holds them until the payout books them.
+ */
+const toMoneyAccount = (row: AccountRow): MoneyAccount => {
+  const withheld = row.withheld_cents ?? 0;
+  return {
+    accountCode: row.account_code,
+    name: row.name,
+    identifier: row.identifier,
+    source: row.source,
+    ledgerCents: row.ledger_cents,
+    bank: row.bank_date === null ? null : { date: row.bank_date, balanceCents: row.bank_cents!, ...(withheld > 0 ? { withheldCents: withheld } : {}) },
+    differenceCents: row.bank_date === null ? null : row.ledger_cents - row.bank_cents! - withheld,
+  };
+};
 
 const today = (now: Date) => businessDate(now.toISOString());
 
@@ -371,7 +386,11 @@ async function withPayoutsInTransit(db: D1Database, accounts: MoneyAccount[]): P
   const inTransitCents = await payoutsInTransit(db, mollie.bank!.date);
   if (inTransitCents === 0) return { accounts, inTransitCents };
   return {
-    accounts: accounts.map((account) => (account === mollie ? { ...account, differenceCents: account.ledgerCents - inTransitCents - account.bank!.balanceCents } : account)),
+    accounts: accounts.map((account) =>
+      account === mollie
+        ? { ...account, differenceCents: account.ledgerCents - inTransitCents - account.bank!.balanceCents - (account.bank!.withheldCents ?? 0) }
+        : account,
+    ),
     inTransitCents,
   };
 }

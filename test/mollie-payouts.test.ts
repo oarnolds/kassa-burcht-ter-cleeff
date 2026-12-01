@@ -381,7 +381,7 @@ it("compares the kassa's pin with Mollie's, payment by payment", async () => {
       { accountCode: "8012", cents: 320 },
     ],
     costsCents: 238,
-    balance: { ledgerCents: 3520, mollieCents: null, inTransitCents: 0, differenceCents: null },
+    balance: { ledgerCents: 3520, mollieCents: null, inTransitCents: 0, withheldCents: 0, differenceCents: null },
   });
 
   // Through the route, behind the login; without a month it is the current one.
@@ -418,17 +418,54 @@ it("keeps 1030 equal to Mollie's balance", async () => {
   expect((await balancesOn(env.DB, "2027-03-09")).get("1030")).toBe(3320);
   const mollieAccount = (await moneyAccounts(env.DB, new Date("2027-03-10T08:00:00.000Z"))).find((account) => account.accountCode === "1030");
   expect(mollieAccount).toMatchObject({ ledgerCents: 3320, bank: { date: "2027-03-09", balanceCents: 3320 }, differenceCents: 0 });
-  expect((await mollieMonth(env.DB, "2027-03", new Date("2027-03-10T08:00:00.000Z"))).balance).toEqual({ ledgerCents: 3320, mollieCents: 3320, inTransitCents: 0, differenceCents: 0 });
+  expect((await mollieMonth(env.DB, "2027-03", new Date("2027-03-10T08:00:00.000Z"))).balance).toEqual({ ledgerCents: 3320, mollieCents: 3320, inTransitCents: 0, withheldCents: 0, differenceCents: 0 });
   expect((await overview(env.DB, new Date("2027-03-10T08:00:00.000Z"))).mollieDifferenceCents).toBe(0);
 
   // Mollie keeps € 25 for something the app does not know of (a terminal, say): the difference shows.
   mollie.current.balance = { available: "0.00", pending: "8.20" };
   expect((await runNightly(orgEnv(), new Date("2027-03-11T02:00:00.000Z"))).steps.mollie).toBe("ok");
   const later = new Date("2027-03-11T08:00:00.000Z");
-  expect((await mollieMonth(env.DB, "2027-03", later)).balance).toEqual({ ledgerCents: 3320, mollieCents: 820, inTransitCents: 0, differenceCents: 2500 });
+  expect((await mollieMonth(env.DB, "2027-03", later)).balance).toEqual({ ledgerCents: 3320, mollieCents: 820, inTransitCents: 0, withheldCents: 0, differenceCents: 2500 });
   expect((await overview(env.DB, later)).mollieDifferenceCents).toBe(2500);
   // A month that is over is laid next to Mollie's balance at its end.
-  expect((await mollieMonth(env.DB, "2027-02", later)).balance).toEqual({ ledgerCents: 0, mollieCents: null, inTransitCents: 0, differenceCents: null });
+  expect((await mollieMonth(env.DB, "2027-02", later)).balance).toEqual({ ledgerCents: 0, mollieCents: null, inTransitCents: 0, withheldCents: 0, differenceCents: null });
+});
+
+it("leaves the costs Mollie has already withheld out of the difference, and names them", async () => {
+  // A membership and day tickets on 1030 (€ 33,20). Mollie took its fees for them (€ 0,78) from the balance at once;
+  // the app books fees only with the payout. That is no difference, and nothing to book by hand.
+  paid("tr_lid", "32.00", "Lidm. Speeltuin ter Cleefte", "2027-03-06T11:00:00+00:00");
+  paid("tr_dag", "1.20", "2x dagkaartje", "2027-03-06T12:00:00+00:00");
+  mollie.current.balance = { available: "0.00", pending: "32.42" };
+  mollie.current.openSettlement = { amount: "32.42", costs: { "2027": { "03": ["0.39", "0.39"] } } };
+  expect((await runNightly(orgEnv(), new Date("2027-03-10T02:00:00.000Z"))).steps.mollie).toBe("ok");
+  const now = new Date("2027-03-10T08:00:00.000Z");
+  const account = (await moneyAccounts(env.DB, now)).find((one) => one.accountCode === "1030");
+  expect(account).toMatchObject({ ledgerCents: 3320, bank: { date: "2027-03-09", balanceCents: 3242, withheldCents: 78 }, differenceCents: 0 });
+  expect((await mollieMonth(env.DB, "2027-03", now)).balance).toEqual({ ledgerCents: 3320, mollieCents: 3242, inTransitCents: 0, withheldCents: 78, differenceCents: 0 });
+  expect((await overview(env.DB, now)).mollieDifferenceCents).toBe(0);
+  // A bank's balance has no costs withheld.
+  expect((await moneyAccounts(env.DB, now)).find((one) => one.accountCode === "1010")?.bank?.withheldCents).toBeUndefined();
+
+  // Mollie keeps € 25 more, for something the app does not know of: that difference shows, the fees still do not.
+  mollie.current.balance = { available: "0.00", pending: "7.42" };
+  expect((await runNightly(orgEnv(), new Date("2027-03-11T02:00:00.000Z"))).steps.mollie).toBe("ok");
+  expect((await mollieMonth(env.DB, "2027-03", new Date("2027-03-11T08:00:00.000Z"))).balance).toMatchObject({ withheldCents: 78, differenceCents: 2500 });
+});
+
+it("keeps the night going when Mollie refuses the open payout: then nothing counts as withheld", async () => {
+  paid("tr_dag", "1.20", "2x dagkaartje", "2027-03-06T12:00:00+00:00");
+  mollie.current.balance = { available: "0.00", pending: "0.81" };
+  mollie.current.openSettlement = "refused";
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect((await runNightly(orgEnv(), new Date("2027-03-10T02:00:00.000Z"))).steps.mollie).toBe("ok");
+    expect(logged).toHaveBeenCalledWith("mollie open settlement failed", "refused (settlements, 403)");
+  } finally {
+    logged.mockRestore();
+  }
+  const balance = (await mollieMonth(env.DB, "2027-03", new Date("2027-03-10T08:00:00.000Z"))).balance;
+  expect(balance).toEqual({ ledgerCents: 120, mollieCents: 81, inTransitCents: 0, withheldCents: 0, differenceCents: 39 });
 });
 
 it("shows a payout on its way to ING as onderweg, not as a difference", async () => {
@@ -455,7 +492,7 @@ it("shows a payout on its way to ING as onderweg, not as a difference", async ()
   let now = await seen(morning);
   expect(now.account).toMatchObject({ ledgerCents: 13320, bank: { date: "2027-03-08", balanceCents: 3320 }, differenceCents: 0 });
   expect(now.overview).toMatchObject({ mollieDifferenceCents: 0, mollieInTransitCents: 10000 });
-  expect(now.month).toEqual({ ledgerCents: 13320, mollieCents: 3320, inTransitCents: 10000, differenceCents: 0 });
+  expect(now.month).toEqual({ ledgerCents: 13320, mollieCents: 3320, inTransitCents: 10000, withheldCents: 0, differenceCents: 0 });
   expect(await payoutsInTransit(env.DB, "2027-03-07")).toBe(0);
   expect(await payoutsInTransit(env.DB, "2027-03-08")).toBe(10000);
 
@@ -471,7 +508,7 @@ it("shows a payout on its way to ING as onderweg, not as a difference", async ()
   now = await seen(new Date("2027-03-10T08:00:00.000Z"));
   expect(now.account).toMatchObject({ ledgerCents: 3320, bank: { date: "2027-03-09", balanceCents: 3320 }, differenceCents: 0 });
   expect(now.overview).toMatchObject({ mollieDifferenceCents: 0, mollieInTransitCents: 0 });
-  expect(now.month).toEqual({ ledgerCents: 3320, mollieCents: 3320, inTransitCents: 0, differenceCents: 0 });
+  expect(now.month).toEqual({ ledgerCents: 3320, mollieCents: 3320, inTransitCents: 0, withheldCents: 0, differenceCents: 0 });
 });
 
 it("records Mollie's balance under yesterday at night and under today by day", async () => {

@@ -66,6 +66,11 @@ export type FakeMollie = {
   /** Served in the order they were added: Mollie documents no order for settlements. */
   settlements: FakeSettlement[];
   balance: { available: string; pending: string };
+  /**
+   * What `GET /v2/settlements/open` answers: the payout Mollie is making up, with the costs it has withheld so far;
+   * null answers 404 (there is none), "refused" 403.
+   */
+  openSettlement: { amount: string; costs: FakeSettlement["costs"] } | null | "refused";
   addPayment(input: Partial<FakeOrgPayment> & { method: string; amount: string; createdAt: string }): FakeOrgPayment;
   addRefund(input: Partial<FakeRefund> & { paymentId: string; amount: string; createdAt: string }): FakeRefund;
   addChargeback(input: Partial<FakeChargeback> & { paymentId: string; amount: string; createdAt: string }): FakeChargeback;
@@ -116,6 +121,7 @@ export function createFakeMollie(opts: { key: string; origin: string }): FakeMol
     chargebacks: [],
     settlements: [],
     balance: { available: "0.00", pending: "0.00" },
+    openSettlement: null,
     addPayment(input) {
       const payment: FakeOrgPayment = {
         id: `tr_org${++orgMade}`,
@@ -174,6 +180,7 @@ export function createFakeMollie(opts: { key: string; origin: string }): FakeMol
       fake.chargebacks = [];
       fake.settlements = [];
       fake.balance = { available: "0.00", pending: "0.00" };
+      fake.openSettlement = null;
     },
     async handle(request) {
       const url = new URL(request.url);
@@ -305,6 +312,12 @@ export function createFakeMollie(opts: { key: string; origin: string }): FakeMol
     }
     if (path === "/v2/balances/primary") {
       return json({ resource: "balance", id: "bal_fake", currency: "EUR", availableAmount: eur(fake.balance.available), pendingAmount: eur(fake.balance.pending) });
+    }
+    if (path === "/v2/settlements/open") {
+      const open = fake.openSettlement;
+      if (open === "refused") return problem(403, "Forbidden", "Missing authorization to access this resource");
+      if (!open) return problem(404, "Not Found", "There is no open settlement");
+      return json(settlementView({ id: "open", reference: null, status: "open", settledAt: null, ...open }, true));
     }
     const detail = /^\/v2\/settlements\/([^/]+)$/.exec(path)?.[1];
     if (detail) {

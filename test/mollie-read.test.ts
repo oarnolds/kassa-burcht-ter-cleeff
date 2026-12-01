@@ -100,6 +100,19 @@ it("reads the balance", async () => {
   expect(mollie.current.requests[0]).toMatchObject({ path: "/v2/balances/primary", authorization: "Bearer org_fake" });
 });
 
+it("reads the costs Mollie has withheld since its last payout, from the open payout", async () => {
+  // Mollie keeps its fees from the balance as payments come in; the open payout lists them (gross, VAT included).
+  mollie.current.openSettlement = { amount: "32.42", costs: { "2027": { "02": ["0.39", "0.39"], "03": ["0.0272"] } } };
+  expect(await read().openSettlementCosts()).toEqual({ ok: true, data: 81 });
+  expect(mollie.current.requests[0]).toMatchObject({ path: "/v2/settlements/open", authorization: "Bearer org_fake" });
+  // No open payout: nothing withheld.
+  mollie.current.openSettlement = null;
+  expect(await read().openSettlementCosts()).toEqual({ ok: true, data: 0 });
+  // A refusal is a failure, never nothing.
+  mollie.current.openSettlement = "refused";
+  expect(await read().openSettlementCosts()).toMatchObject({ ok: false, failure: "refused", status: 403 });
+});
+
 it("tells a refusal from no answer, as the kassa's client does", async () => {
   const fake = mollie.current;
   fake.failNext(422);
