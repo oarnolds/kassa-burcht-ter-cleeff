@@ -21,6 +21,10 @@ export const dayMonthYear = (date: string): string => {
   return `${Number(day)}-${Number(month)}-${year}`;
 };
 
+const longDay = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/** `2026-12-01` as `1 december 2026`. */
+export const longDate = (date: string): string => longDay.format(new Date(`${date}T00:00:00Z`));
+
 /** The day of a moment in the Netherlands, as d-m-jjjj. */
 export const dayOf = (iso: string): string => dayMonthYear(businessDate(iso));
 

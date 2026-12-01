@@ -1,32 +1,96 @@
 import { type ReactNode, useId } from "react";
 import { formatEuro } from "../../../shared/money";
-import { tableScroll } from "../parts";
+import { amount, cell, table, tableScroll } from "../parts";
+import { type TwoColumnReport, resultText } from "./report-columns";
+
+export { resultTitle } from "./report-columns";
 
 /** Two columns side by side from a tablet up and on paper, stacked (left above right) on a phone. */
 export function TwoColumns({ children }: { children: ReactNode }) {
   return <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2">{children}</div>;
 }
 
-/** One column: a heading and its table, a region of that name. */
+/**
+ * One column: a heading and its table, a region of that name. Side by side both columns are as high as the higher one,
+ * so a total placed with `mt-auto` stands at the foot of each, the two on one line.
+ */
 export function Column({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="min-w-0">
+    <section aria-labelledby={id} className="flex min-w-0 flex-col">
       <h3 id={id} className="px-2 text-lg font-bold sm:px-3">
         {title}
       </h3>
       {/* On paper no scrolling, a smaller font and tighter cells, so both amount columns of both sides fit an A4 width. */}
-      <div className={`${tableScroll} print:overflow-visible print:[&_table]:text-xs print:[&_td]:px-1 print:[&_th]:px-1`}>{children}</div>
+      <div className={`${tableScroll} flex flex-1 flex-col print:overflow-visible print:[&_table]:text-xs print:[&_td]:px-1 print:[&_th]:px-1`}>
+        {children}
+      </div>
     </section>
   );
 }
 
 /** `Resultaat: winst € 5,00`, `Resultaat 2026: verlies € 5,00` (the amount never has a minus), `Resultaat: € 0,00`. */
 export function ResultLine({ year, cents }: { year?: number; cents: number }) {
-  const name = year === undefined ? "Resultaat" : `Resultaat ${year}`;
-  const what = cents === 0 ? "" : `${cents > 0 ? "winst" : "verlies"} `;
-  return <p className="px-2 pt-3 text-lg font-bold sm:px-3">{`${name}: ${what}${formatEuro(Math.abs(cents))}`}</p>;
+  return <p className="px-2 pt-3 text-lg font-bold sm:px-3">{resultText(cents, year)}</p>;
 }
 
-/** The title of a result line on a balance: `Winst 2026` or `Verlies 2026`. */
-export const resultTitle = (year: number, cents: number): string => `${cents < 0 ? "Verlies" : "Winst"} ${year}`;
+type Account = { code: string; name: string };
+
+/**
+ * A report in two columns: every line as high as the next (an account is a button that opens its lines), and at the
+ * foot of each column its total, the two totals on one line. Under both, the closing line if there is one.
+ */
+export function ReportColumns({ report, open, onOpen }: { report: TwoColumnReport; open: string | null; onOpen(account: Account): void }) {
+  return (
+    <>
+      <TwoColumns>
+        {report.columns.map((column) => (
+          <Column key={column.title} title={column.title}>
+            <table className={table}>
+              <tbody>
+                {column.lines.map((line, index) =>
+                  "group" in line ? (
+                    <tr key={index}>
+                      <th colSpan={2} scope="colgroup" className="px-1.5 pt-4 pb-1 text-left text-sm font-bold text-ink/70 sm:px-3">
+                        {line.group}
+                      </th>
+                    </tr>
+                  ) : (
+                    <tr key={index} className="border-t border-sand">
+                      <td className={cell}>
+                        {line.account ? (
+                          <button
+                            type="button"
+                            className={`min-h-11 text-left font-semibold underline underline-offset-2 ${open === line.account.code ? "text-green-dark" : ""}`}
+                            aria-expanded={open === line.account.code}
+                            onClick={() => onOpen(line.account!)}
+                          >
+                            {line.text}
+                          </button>
+                        ) : (
+                          <span className="inline-flex min-h-11 items-center">{line.text}</span>
+                        )}
+                      </td>
+                      <td className={amount}>{formatEuro(line.cents)}</td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+            <table className={`${table} mt-auto`}>
+              <tbody>
+                <tr className="border-t-2 border-ink/30 font-bold">
+                  <td className={cell}>
+                    <span className="inline-flex min-h-11 items-center">{column.total.text}</span>
+                  </td>
+                  <td className={amount}>{formatEuro(column.total.cents)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </Column>
+        ))}
+      </TwoColumns>
+      {report.closing && <p className="px-2 pt-3 text-lg font-bold sm:px-3">{report.closing}</p>}
+    </>
+  );
+}

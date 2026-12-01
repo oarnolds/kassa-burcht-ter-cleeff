@@ -1,7 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { calls, mockApi, mockLoggedIn, renderAt, rowIn, tap, user } from "../../test-utils";
+import { saveFile } from "./download";
 import { base } from "./ledger-test-data";
+
+vi.mock("./download", () => ({ saveFile: vi.fn() }));
 
 /** As formatEuro writes it: a non-breaking space after the euro sign. */
 const eur = (text: string) => text.replaceAll("€ ", "€\u00a0");
@@ -10,6 +13,12 @@ const cellsOf = (section: string, row: string) =>
     .getAllByRole("cell")
     .map((cell: HTMLElement) => cell.textContent);
 const before = String(new Date().getFullYear() - 1);
+
+afterEach(() => {
+  vi.mocked(saveFile).mockClear();
+  // jsdom has no scrolling; a test that watches it puts its own in place.
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+});
 const emptyBalance = { date: "2027-03-31", rows: [], assetsCents: 0, liabilitiesAndEquityCents: 0, resultCents: 0, resultByYear: [] };
 /** A balance with 2.500 in the bank, 500 owed and a result of 2.000 on top of equity of 0, as the Worker sends it. */
 const balance = (extra: Record<string, unknown> = {}) => ({
@@ -38,7 +47,9 @@ const result = {
   previousResultCents: null,
 };
 
-it("opens an account's lines from the result", async () => {
+it("opens an account's lines from the result, in view, and closes them again", async () => {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
   mockLoggedIn();
   mockApi({
     [`${base}/reports/result`]: result,
@@ -51,23 +62,30 @@ it("opens an account's lines from the result", async () => {
   });
   renderAt("/beheer/boekhouding/rapporten");
   await tap("Winst en verlies");
-  await user().click(await screen.findByRole("button", { name: /4501 Inkoop kiosk/ }));
+  const account = await screen.findByRole("button", { name: /4501 Inkoop kiosk/ });
+  expect(account).toHaveAttribute("aria-expanded", "false");
+  await user().click(account);
   const line = await screen.findByRole("link", { name: /Factuur Goodoo/ });
   expect(line).toHaveAttribute("href", "/beheer/boekhouding/boekingen/e1");
+  // The lines appear under the whole report: the page goes there, so the click is seen to do something.
+  expect(scrolled).toHaveBeenCalled();
+  expect(account).toHaveAttribute("aria-expanded", "true");
+  await user().click(within(screen.getByRole("region", { name: /^4501 Inkoop kiosk,/ })).getByRole("button", { name: "Sluiten" }));
+  expect(screen.queryByRole("link", { name: /Factuur Goodoo/ })).not.toBeInTheDocument();
+  expect(account).toHaveAttribute("aria-expanded", "false");
   await waitFor(() => expect(calls("GET").some((c) => c.url.startsWith(`${base}/reports/account/4501?from=`))).toBe(true));
   expect(calls("GET").find((c) => c.url.startsWith(`${base}/reports/account/4501`))!.url).toMatch(/from=\d{4}-01-01&to=\d{4}-\d{2}-\d{2}/);
 });
 
-it("shows the year before next to the result, with empty cells where there is none", async () => {
+it("shows the result of the period only, without a column or a line for the year before", async () => {
   mockLoggedIn();
-  mockApi({ [`${base}/reports/result`]: result });
+  mockApi({ [`${base}/reports/result`]: { ...result, previousResultCents: 30000 } });
   renderAt("/beheer/boekhouding/rapporten");
   await tap("Winst en verlies");
   const costs = within(await screen.findByRole("region", { name: "Kosten" }));
-  expect(costs.getByRole("columnheader", { name: "Dit jaar" })).toBeInTheDocument();
-  expect(costs.getByRole("columnheader", { name: before })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /4501 Inkoop kiosk/ }).closest("tr")).toHaveTextContent("€ 300,00");
-  expect(screen.getByRole("button", { name: /8020 Subsidie gemeente/ }).closest("tr")).not.toHaveTextContent("€ 0,00");
+  expect(costs.queryByRole("columnheader")).not.toBeInTheDocument();
+  expect(cellsOf("Kosten", "4501")).toEqual(["4501 Inkoop kiosk", eur("€ 412,80")]);
+  expect(screen.queryByText(new RegExp(`^Resultaat ${before}`))).not.toBeInTheDocument();
 });
 
 it("lays the result out in two columns: Kosten on the left, Opbrengsten on the right, each with its total", async () => {
@@ -99,8 +117,8 @@ it("lays the result out in two columns: Kosten on the left, Opbrengsten on the r
   expect(within(income).getByRole("button", { name: /8020 Subsidie gemeente/ })).toBeInTheDocument();
   expect(within(income).queryByRole("button", { name: /4501/ })).not.toBeInTheDocument();
   // And its own total.
-  expect(cellsOf("Kosten", "Totaal kosten")).toEqual(["Totaal kosten", eur("€ 422,80"), eur("€ 300,00")]);
-  expect(cellsOf("Opbrengsten", "Totaal opbrengsten")).toEqual(["Totaal opbrengsten", eur("€ 6.091,47"), eur("€ 0,00")]);
+  expect(cellsOf("Kosten", "Totaal kosten")).toEqual(["Totaal kosten", eur("€ 422,80")]);
+  expect(cellsOf("Opbrengsten", "Totaal opbrengsten")).toEqual(["Totaal opbrengsten", eur("€ 6.091,47")]);
 });
 
 it("says winst or verlies under the two columns, without a minus", async () => {
@@ -113,7 +131,7 @@ it("says winst or verlies under the two columns, without a minus", async () => {
   expect(screen.queryByText(new RegExp(`^Resultaat ${before}`))).not.toBeInTheDocument();
 });
 
-it("says verlies with the amount unsigned, and the result of the year before on a second line", async () => {
+it("says verlies with the amount unsigned", async () => {
   mockLoggedIn();
   mockApi({
     [`${base}/reports/result`]: {
@@ -126,7 +144,6 @@ it("says verlies with the amount unsigned, and the result of the year before on 
   renderAt("/beheer/boekhouding/rapporten");
   await tap("Winst en verlies");
   expect(await screen.findByText("Resultaat: verlies € 50,00")).toBeInTheDocument();
-  expect(screen.getByText(`Resultaat ${before}: winst € 80,00`)).toBeInTheDocument();
   expect(screen.queryByText(/-€/)).not.toBeInTheDocument();
 });
 
@@ -136,7 +153,6 @@ it("says only the amount when the result is exactly nothing", async () => {
   renderAt("/beheer/boekhouding/rapporten");
   await tap("Winst en verlies");
   expect(await screen.findByText("Resultaat: € 0,00")).toBeInTheDocument();
-  expect(screen.getByText(`Resultaat ${before}: verlies € 3,00`)).toBeInTheDocument();
 });
 
 it("shows the balance on a date in two columns: Bezittingen, and Eigen vermogen en schulden with the result", async () => {
@@ -184,6 +200,25 @@ it("shows a loss on the balance with a minus, a line per open year, and leaves t
   expect(cellsOf("Bezittingen", "Totaal bezittingen")[1]).toBe(eur("€ 2.400,00"));
 });
 
+it("says Geen schulden with € 0,00 when nothing is owed", async () => {
+  mockLoggedIn();
+  mockApi({
+    [`${base}/reports/balance`]: balance({
+      rows: balance().rows.filter((row) => row.kind !== "liability"),
+      liabilitiesAndEquityCents: 10000,
+      resultCents: 230000,
+      resultByYear: [{ year: 2026, cents: 230000 }],
+    }),
+  });
+  renderAt("/beheer/boekhouding/rapporten");
+  const right = await screen.findByRole("region", { name: "Eigen vermogen en schulden" });
+  const order = within(right)
+    .getAllByRole("row")
+    .map((row) => row.firstElementChild!.textContent);
+  expect(order).toEqual(["Eigen vermogen", "1400 Eigen vermogen", "Winst 2026", "Schulden", "Geen schulden", "Totaal eigen vermogen en schulden"]);
+  expect(cellsOf("Eigen vermogen en schulden", "Geen schulden")).toEqual(["Geen schulden", eur("€ 0,00")]);
+});
+
 it("has no result line on the balance when nothing is unbooked", async () => {
   mockLoggedIn();
   mockApi({ [`${base}/reports/balance`]: balance({ liabilitiesAndEquityCents: 240000, resultCents: 0, resultByYear: [] }) });
@@ -222,4 +257,42 @@ it("lays the years next to each other in the Meerjarenoverzicht, the earlier yea
     .getAllByRole("row")
     .map((row) => row.firstElementChild!.textContent);
   expect(rows.slice(1)).toEqual(["Opbrengsten", "8010 Verhuur", "Kosten", "4301 Huur", "Resultaat"]);
+});
+
+/** The file the page offered to save, as its bytes in Latin-1, with its name. */
+async function savedPdf(): Promise<{ name: string; type: string; text: string }> {
+  await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+  const [blob, name] = vi.mocked(saveFile).mock.calls[0]!;
+  const bytes = await new Promise<Uint8Array>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.readAsArrayBuffer(blob);
+  });
+  return { name, type: blob.type, text: Array.from(bytes, (byte) => String.fromCharCode(byte)).join("") };
+}
+
+it("downloads the balance as a PDF named after its date, with the Geen schulden of the screen", async () => {
+  mockLoggedIn();
+  mockApi({ [`${base}/reports/balance`]: balance({ rows: balance().rows.filter((row) => row.kind !== "liability") }) });
+  renderAt("/beheer/boekhouding/rapporten");
+  await screen.findByRole("region", { name: "Bezittingen" });
+  await tap("PDF downloaden");
+  const pdf = await savedPdf();
+  expect(pdf.name).toMatch(/^balans-\d{4}-\d{2}-\d{2}\.pdf$/);
+  expect(pdf.type).toBe("application/pdf");
+  expect(pdf.text.startsWith("%PDF-1.4")).toBe(true);
+  // "Geen schulden" in Windows-1252, as hex.
+  expect(pdf.text).toContain("<4765656E20736368756C64656E> Tj");
+});
+
+it("downloads the result as a PDF named after its period", async () => {
+  mockLoggedIn();
+  mockApi({ [`${base}/reports/result`]: result });
+  renderAt("/beheer/boekhouding/rapporten");
+  await tap("Winst en verlies");
+  await screen.findByRole("region", { name: "Kosten" });
+  await tap("PDF downloaden");
+  const pdf = await savedPdf();
+  expect(pdf.name).toMatch(/^winst-en-verlies-\d{4}-01-01-tm-\d{4}-\d{2}-\d{2}\.pdf$/);
+  expect(pdf.text).toContain("/Title <FEFF00570069006E0073007400200065006E0020007600650072006C006900650073");
 });
