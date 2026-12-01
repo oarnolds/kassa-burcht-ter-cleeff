@@ -102,7 +102,7 @@ async function openEntries(page: Page, request: Parameters<typeof prepare>[0]): 
 }
 
 for (const width of [1280, 1180]) {
-  test(`Boekingen at ${width} wide: Zoek bijlage in one column of equal buttons, the amounts in one right edge`, async ({ page, request }) => {
+  test(`Boekingen at ${width} wide: Zoek bijlage in one column of equal buttons, the account before the amount, the amounts in one right edge`, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 800 });
     await openEntries(page, request);
     const buttons = await page.getByRole("button", { name: "Zoek bijlage" }).all();
@@ -114,7 +114,15 @@ for (const width of [1280, 1180]) {
     }
     // Light orange, from the house style's peach: the colour must reach the page, not only the class.
     expect(await buttons[0]!.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(252, 227, 203)");
-    const amounts = await Promise.all(["€ 4,20", "€ 1.234,56", "€ 25,30"].map((amount) => box(page.getByText(amount, { exact: true }))));
+    const amounts = await Promise.all(["− € 4,20", "− € 1.234,56", "− € 25,30"].map((amount) => box(page.getByText(amount, { exact: true }))));
     for (const one of amounts) expect(Math.abs(one.x + one.width - (amounts[0]!.x + amounts[0]!.width)), "the amounts end at one edge").toBeLessThan(1);
+    // Before every amount the money account, in one column, left of the amounts; money that went out in red-brown.
+    const accounts = await Promise.all((await page.getByTitle("ING betaalrekening", { exact: true }).all()).map(box));
+    expect(accounts.length, "the account on every entry of the bank").toBeGreaterThanOrEqual(3);
+    for (const one of accounts) {
+      expect(Math.abs(one.x - accounts[0]!.x), "the accounts start at one edge").toBeLessThan(1);
+      expect(one.x + one.width, "the account stays left of the amount").toBeLessThan(amounts[1]!.x);
+    }
+    expect(await page.getByText("− € 4,20", { exact: true }).evaluate((element) => getComputedStyle(element).color)).toBe("rgb(133, 63, 33)");
   });
 }

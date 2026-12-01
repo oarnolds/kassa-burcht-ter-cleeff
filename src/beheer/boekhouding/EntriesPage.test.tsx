@@ -19,7 +19,7 @@ it("lists the entries of a year with their amount, without a mark when changed",
   const first = row(/Factuur Goodoo/);
   expect(first.getByText("7")).toBeInTheDocument();
   expect(first.getByText("04-01-2027")).toBeInTheDocument();
-  expect(first.getByText("€ 412,80")).toBeInTheDocument();
+  expect(first.getByText("− € 412,80")).toBeInTheDocument();
   // The penningmeester did not see what "gewijzigd" was for; the entry's own page keeps its history.
   expect(row(/Gecorrigeerd/).queryByText("gewijzigd")).toBeNull();
   expect(calls("GET").some((c) => c.url.startsWith(`${base}/entries?year=2026`))).toBe(true);
@@ -43,6 +43,42 @@ it("shows the newest entry at the top", async () => {
   await list.findByRole("link", { name: /ING-kosten/ });
   const order = ["ING-kosten", "Huur april", "Huur maart", "Beginbalans"];
   expect(list.getAllByRole("link").map((link) => order.find((name) => link.textContent?.includes(name)))).toEqual(order);
+});
+
+it("shows before the amount which money account it is, and whether the money came in or went out", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T10:00:00.000Z") });
+  mockLoggedIn();
+  const money = (code: string, name: string) => ({ code, name, kind: "asset" as const, money: true, hidden: false, formerly: [code] });
+  const line = (accountCode: string, amountCents: number) => ({ accountCode, amountCents, note: null, assetId: null });
+  mockApi({
+    [`${base}/accounts`]: [...accounts, money("1000", "Kas"), money("1030", "ASN MeerSparen")],
+    [`${base}/entries`]: [
+      entry({ id: "e1", number: 1, description: "Subsidie", lines: [line("1010", 50000), line("8020", -50000)] }),
+      entry({ id: "e2", number: 2, description: "Factuur Goodoo" }),
+      entry({ id: "e3", number: 3, description: "Kasverkoop", lines: [line("1000", 1250), line("8020", -1250)] }),
+      entry({ id: "e4", number: 4, description: "Naar de spaarrekening", lines: [line("1010", -100000), line("1030", 100000)] }),
+      entry({ id: "e5", number: 5, description: "Afschrijving", lines: [line("4514", 5000), line("4999", -5000)] }),
+      entry({ id: "e6", number: 6, description: "Beginbalans", lines: [line("1010", 30000), line("1020", 20000), line("1000", 5000), line("4999", -55000)] }),
+    ],
+  });
+  renderAt("/beheer/boekhouding/boekingen");
+  await screen.findByRole("link", { name: /Subsidie/ });
+
+  // In: a plus, in green. Out: a minus, in red-brown. The account by its first word, the full name on hover.
+  expect(row(/Subsidie/).getByText("ING")).toHaveAttribute("title", "ING betaalrekening");
+  expect(row(/Subsidie/).getByText("+ € 500,00")).toHaveClass("text-green-dark");
+  expect(row(/Factuur Goodoo/).getByText("ING")).toBeInTheDocument();
+  expect(row(/Factuur Goodoo/).getByText("− € 412,80")).toHaveClass("text-redbrown");
+  expect(row(/Kasverkoop/).getByText("Kas")).toHaveAttribute("title", "Kas");
+  expect(row(/Kasverkoop/).getByText("+ € 12,50")).toBeInTheDocument();
+  // From one money account to another: both, and the amount without a sign.
+  expect(row(/Naar de spaarrekening/).getByText("ING → ASN")).toHaveAttribute("title", "ING betaalrekening → ASN MeerSparen");
+  expect(row(/Naar de spaarrekening/).getByText("€ 1.000,00").className).not.toMatch(/text-green-dark|text-redbrown/);
+  // More than two (the beginbalans): each name once, even when a bank has two accounts.
+  expect(row(/Beginbalans/).getByText("ING · Kas")).toHaveAttribute("title", "ING betaalrekening · ING kwartaalrekening · Kas");
+  // No money account at all (a memoriaal entry such as afschrijving): the amount as before, no account.
+  expect(row(/Afschrijving/).getByText("€ 50,00").className).not.toMatch(/text-green-dark|text-redbrown/);
+  expect(row(/Afschrijving/).queryByTitle(/./)).toBeNull();
 });
 
 it("opens the attachment from the list, the entry when there are more, and offers Zoek bijlage without one", async () => {
