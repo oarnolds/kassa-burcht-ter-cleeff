@@ -44,6 +44,22 @@ async function sums(db: D1Database, from: string, to: string, closing: Closing):
   return new Map(results.map((row) => [row.account_code, row.cents]));
 }
 
+/** What a balance counts: per account and per year of the entry the sum of the lines, so the result can be told per year. */
+type YearSum = { account_code: string; year: number; cents: number };
+
+/** Per account and per year of the entry the sum of the lines dated from `from` to `to` (as `sums`, closing entries as `closing` says). */
+async function sumsByYear(db: D1Database, from: string, to: string, closing: Closing): Promise<YearSum[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT l.account_code, e.year, SUM(l.amount_cents) AS cents FROM ledger_lines l JOIN ledger_entries e ON e.id = l.entry_id
+       WHERE e.date >= ?1 AND e.date <= ?2 AND (e.source <> 'closing' OR (?3 = 1 AND e.date < ?2))
+       GROUP BY l.account_code, e.year`,
+    )
+    .bind(from, to, closing === "before_to" ? 1 : 0)
+    .all<YearSum>();
+  return results;
+}
+
 type AccountRow = { code: string; name: string; kind: AccountKind };
 const allAccounts = async (db: D1Database): Promise<AccountRow[]> =>
   (await db.prepare("SELECT code, name, kind FROM ledger_accounts ORDER BY sort").all<AccountRow>()).results;
@@ -57,7 +73,7 @@ const shown = (kind: AccountKind, cents: number) => (kind === "income" ? 0 - cen
  * 1 January it is in 1400.
  */
 export async function balanceReport(db: D1Database, date: string): Promise<BalanceReport> {
-  const [accounts, sum] = await Promise.all([allAccounts(db), sums(db, "0000-01-01", date, "before_to")]);
+  const [accounts, sum] = await Promise.all([allAccounts(db), sumsByYear(db, "0000-01-01", date, "before_to")]);
   return balanceOf(date, accounts, sum);
 }
 
@@ -71,18 +87,30 @@ export async function openingReport(db: D1Database, year: number): Promise<Balan
     allAccounts(db),
     db
       .prepare(
-        `SELECT l.account_code, SUM(l.amount_cents) AS cents FROM ledger_lines l
-         WHERE l.entry_id IN (SELECT e.id FROM ledger_entries e WHERE e.date < ?1 OR (e.source = 'opening' AND e.source_ref = ?2))
-         GROUP BY l.account_code`,
+        `SELECT l.account_code, e.year, SUM(l.amount_cents) AS cents FROM ledger_lines l JOIN ledger_entries e ON e.id = l.entry_id
+         WHERE e.date < ?1 OR (e.source = 'opening' AND e.source_ref = ?2)
+         GROUP BY l.account_code, e.year`,
       )
       .bind(date, String(year))
-      .all<{ account_code: string; cents: number }>(),
+      .all<YearSum>(),
   ]);
-  return balanceOf(date, accounts, new Map(results.map((row) => [row.account_code, row.cents])));
+  return balanceOf(date, accounts, results);
 }
 
-/** A balance from the sum per account of the lines it counts. */
-function balanceOf(date: string, accounts: AccountRow[], sum: Map<string, number>): BalanceReport {
+/** A balance from the sums per account and year of the lines it counts. */
+function balanceOf(date: string, accounts: AccountRow[], yearSums: YearSum[]): BalanceReport {
+  const sum = new Map<string, number>();
+  const kindOf = new Map(accounts.map((account) => [account.code, account.kind]));
+  const resultOfYear = new Map<number, number>();
+  for (const { account_code, year, cents } of yearSums) {
+    sum.set(account_code, (sum.get(account_code) ?? 0) + cents);
+    if (isResult(kindOf.get(account_code)!)) resultOfYear.set(year, (resultOfYear.get(year) ?? 0) + cents);
+  }
+  // The result per year, oldest first; a year that comes out at 0 has no line.
+  const resultByYear = [...resultOfYear]
+    .filter(([, cents]) => cents !== 0)
+    .sort(([a], [b]) => a - b)
+    .map(([year, cents]) => ({ year, cents: 0 - cents }));
   const rows: BalanceReport["rows"] = [];
   let assetsCents = 0;
   let liabilitiesAndEquityCents = 0;
@@ -100,7 +128,7 @@ function balanceOf(date: string, accounts: AccountRow[], sum: Map<string, number
     if (account.kind === "asset") assetsCents += value;
     else liabilitiesAndEquityCents += value;
   }
-  return { date, rows, assetsCents, liabilitiesAndEquityCents, resultCents: 0 - linesOfResult };
+  return { date, rows, assetsCents, liabilitiesAndEquityCents, resultCents: 0 - linesOfResult, resultByYear };
 }
 
 /** A date a year earlier; 29 February becomes 28 February. */

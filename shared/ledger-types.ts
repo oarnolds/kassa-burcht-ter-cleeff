@@ -164,6 +164,8 @@ export type BalanceReport = {
   liabilitiesAndEquityCents: number;
   /** The result not yet booked to 1400: assets = liabilities and equity + result. */
   resultCents: number;
+  /** That result per year of the entries (oldest first, no year at 0): its sum is `resultCents`. */
+  resultByYear: { year: number; cents: number }[];
 };
 export type ResultReport = {
   from: string;

@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from "vitest";
 import type { EntryLine } from "../shared/ledger-types";
 import { app } from "../worker/app";
 import { createEntry, upsertSourced } from "../worker/db/ledger";
-import { accountLines, balanceReport, overview, resultReport, setComparison } from "../worker/db/ledger-reports";
+import { accountLines, balanceReport, openingReport, overview, resultReport, setComparison } from "../worker/db/ledger-reports";
 import { setOpening } from "../worker/db/opening";
 import { api, asAdmin, meteredDb, openGate, resetData } from "./helpers";
 
@@ -330,4 +330,48 @@ it("says since when the books were not brought up to date: 36 hours after the la
     .run();
   expect((await at("2026-03-06T14:00:00.000Z")).notUpdatedSince).toBeNull();
   expect((await at("2026-03-06T14:00:01.000Z")).notUpdatedSince).toBe("2026-03-05T02:00:00.000Z");
+});
+
+it("gives the unbooked result per year: none, one open year, two open years", async () => {
+  expect((await balanceReport(env.DB, "2026-12-31")).resultByYear).toEqual([]);
+  await book("2026-03-10", move("1010", "8010", 10000));
+  await book("2026-03-11", move("4301", "1010", 4000));
+  const one = await balanceReport(env.DB, "2026-12-31");
+  expect(one.resultByYear).toEqual([{ year: 2026, cents: 6000 }]);
+  // 2026 not closed yet on 15 January 2027: both years are open, a loss in 2027 shows with its minus.
+  await book("2027-01-05", move("4301", "1010", 2500));
+  const two = await balanceReport(env.DB, "2027-01-15");
+  expect(two.resultByYear).toEqual([{ year: 2026, cents: 6000 }, { year: 2027, cents: -2500 }]);
+  expect(two.resultByYear.reduce((sum, item) => sum + item.cents, 0)).toBe(two.resultCents);
+  expect(two.resultCents).toBe(3500);
+});
+
+it("gives a year that nets to zero or is closed no line", async () => {
+  await book("2026-03-10", move("1010", "8010", 10000));
+  await book("2026-03-11", move("4301", "1010", 10000));
+  expect((await balanceReport(env.DB, "2026-12-31")).resultByYear).toEqual([]);
+  await book("2026-04-10", move("1010", "8010", 7000));
+  const closing: EntryLine[] = [
+    { accountCode: "8010", amountCents: 17000, note: null, assetId: null },
+    { accountCode: "4301", amountCents: -10000, note: null, assetId: null },
+    { accountCode: "1400", amountCents: -7000, note: null, assetId: null },
+  ];
+  await createEntry(env.DB, { date: "2026-12-31", description: "Afsluiting", source: "closing", lines: closing }, NOW);
+  // On 31 December the closing entry is left out (R8): the year's result stands apart.
+  const yearEnd = await balanceReport(env.DB, "2026-12-31");
+  expect(yearEnd.resultByYear).toEqual([{ year: 2026, cents: 7000 }]);
+  expect(yearEnd.resultCents).toBe(7000);
+  // From 1 January it is in 1400: no line for 2026.
+  const next = await balanceReport(env.DB, "2027-01-01");
+  expect(next.resultByYear).toEqual([]);
+  expect(next.resultCents).toBe(0);
+});
+
+it("gives the opening balance its result per year too", async () => {
+  await book("2026-03-10", move("1010", "8010", 10000));
+  await book("2027-02-10", move("4301", "1010", 3000));
+  const opening = await openingReport(env.DB, 2027);
+  expect(opening.resultByYear).toEqual([{ year: 2026, cents: 10000 }]);
+  expect(opening.resultCents).toBe(10000);
+  expect((await openingReport(env.DB, 2028)).resultByYear).toEqual([{ year: 2026, cents: 10000 }, { year: 2027, cents: -3000 }]);
 });

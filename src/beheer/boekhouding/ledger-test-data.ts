@@ -128,6 +128,7 @@ export const yearData = (extra: Partial<YearExport> = {}): YearExport => ({
     assetsCents: 547480,
     liabilitiesAndEquityCents: 547480,
     resultCents: 0,
+    resultByYear: [],
   },
   closing: {
     date: "2027-12-31",
@@ -135,6 +136,7 @@ export const yearData = (extra: Partial<YearExport> = {}): YearExport => ({
     assetsCents: 537280,
     liabilitiesAndEquityCents: 547480,
     resultCents: -10200,
+    resultByYear: [{ year: 2027, cents: -10200 }],
   },
   result: {
     from: "2027-01-01",

@@ -7,6 +7,7 @@ import { Loaded, PageTitle, Section, amount, amountHead, cell, field, head, tabl
 import { useAdminData } from "../useAdmin";
 import { AccountLinesPanel } from "./AccountLinesPanel";
 import { EARLIER_YEARS_ROUTE, FIRST_LEDGER_YEAR, ledgerPath } from "./ledger-api";
+import { Column, ResultLine, TwoColumns, resultTitle } from "./TwoColumns";
 
 const label = "flex flex-col gap-1 font-semibold";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,11 +35,30 @@ function Total({ name, cents }: { name: string; cents: number }) {
   );
 }
 
+/** A sub-heading inside a column's table. */
+function Group({ title, span = 2 }: { title: string; span?: number }) {
+  return (
+    <tr>
+      <th colSpan={span} scope="colgroup" className="px-1.5 pt-4 pb-1 text-left text-sm font-bold text-ink/70 sm:px-3">
+        {title}
+      </th>
+    </tr>
+  );
+}
+
 function BalanceView() {
   const [date, setDate] = useState(today());
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const valid = DATE.test(date);
   const report = useAdminData<BalanceReport>(valid ? ledgerPath.balance(date) : null);
+  const accountRows = (data: BalanceReport, kind: BalanceReport["rows"][number]["kind"]) =>
+    data.rows
+      .filter((row) => row.kind === kind)
+      .map((row) => (
+        <AccountRow key={row.code} code={row.code} name={row.name} onOpen={setChosen}>
+          <td className={amount}>{formatEuro(row.cents)}</td>
+        </AccountRow>
+      ));
   return (
     <>
       <div className="mt-4 flex flex-wrap items-end gap-3">
@@ -53,37 +73,35 @@ function BalanceView() {
         <Loaded from={report}>
           {(data) => (
             <>
-              {(
-                [
-                  ["Bezittingen", "asset"],
-                  ["Schulden", "liability"],
-                  ["Eigen vermogen", "equity"],
-                ] as const
-              ).map(([title, kind]) => (
-                <Section key={kind} title={title}>
-                  <div className={tableScroll}>
+              <Section title="Balans">
+                <TwoColumns>
+                  <Column title="Bezittingen">
                     <table className={table}>
                       <tbody>
-                        {data.rows
-                          .filter((row) => row.kind === kind)
-                          .map((row) => (
-                            <AccountRow key={row.code} code={row.code} name={row.name} onOpen={setChosen}>
-                              <td className={amount}>{formatEuro(row.cents)}</td>
-                            </AccountRow>
-                          ))}
-                        {kind === "equity" && (
-                          <tr className="border-t border-sand">
-                            <td className={cell}>Resultaat nog niet geboekt</td>
-                            <td className={amount}>{formatEuro(data.resultCents)}</td>
-                          </tr>
-                        )}
-                        {kind === "asset" && <Total name="Totaal bezittingen" cents={data.assetsCents} />}
-                        {kind === "equity" && <Total name="Totaal schulden en eigen vermogen" cents={data.liabilitiesAndEquityCents + data.resultCents} />}
+                        {accountRows(data, "asset")}
+                        <Total name="Totaal bezittingen" cents={data.assetsCents} />
                       </tbody>
                     </table>
-                  </div>
-                </Section>
-              ))}
+                  </Column>
+                  <Column title="Eigen vermogen en schulden">
+                    <table className={table}>
+                      <tbody>
+                        <Group title="Eigen vermogen" />
+                        {accountRows(data, "equity")}
+                        {data.resultByYear.map((item) => (
+                          <tr key={item.year} className="border-t border-sand">
+                            <td className={cell}>{resultTitle(item.year, item.cents)}</td>
+                            <td className={amount}>{formatEuro(item.cents)}</td>
+                          </tr>
+                        ))}
+                        <Group title="Schulden" />
+                        {accountRows(data, "liability")}
+                        <Total name="Totaal eigen vermogen en schulden" cents={data.liabilitiesAndEquityCents + data.resultCents} />
+                      </tbody>
+                    </table>
+                  </Column>
+                </TwoColumns>
+              </Section>
               {chosen && <AccountLinesPanel code={chosen.code} name={chosen.name} from={`${date.slice(0, 4)}-01-01`} to={date} />}
             </>
           )}
@@ -120,41 +138,44 @@ function ResultView() {
           {(data) => (
             <>
               <Section title="Winst en verlies">
-                <div className={tableScroll}>
-                  <table className={table}>
-                    <thead>
-                      <tr>
-                        <th className={head}>Rekening</th>
-                        <th className={amountHead}>Dit jaar</th>
-                        <th className={amountHead}>{before}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(
-                        [
-                          ["Opbrengsten", "income"],
-                          ["Kosten", "expense"],
-                        ] as const
-                      ).map(([title, kind]) => (
-                        <FragmentRows key={kind} title={title}>
-                          {data.rows
-                            .filter((row) => row.kind === kind)
-                            .map((row) => (
+                <TwoColumns>
+                  {(
+                    [
+                      ["Kosten", "expense", "Totaal kosten"],
+                      ["Opbrengsten", "income", "Totaal opbrengsten"],
+                    ] as const
+                  ).map(([title, kind, totalName]) => {
+                    const rows = data.rows.filter((row) => row.kind === kind);
+                    return (
+                      <Column key={kind} title={title}>
+                        <table className={table}>
+                          <thead>
+                            <tr>
+                              <th className={head}>Rekening</th>
+                              <th className={amountHead}>Dit jaar</th>
+                              <th className={amountHead}>{before}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((row) => (
                               <AccountRow key={row.code} code={row.code} name={row.name} onOpen={setChosen}>
                                 {cellOf(row.cents)}
                                 {cellOf(row.previousCents)}
                               </AccountRow>
                             ))}
-                        </FragmentRows>
-                      ))}
-                      <tr className="border-t-2 border-ink/30 font-bold">
-                        <td className={cell}>Resultaat</td>
-                        {cellOf(data.resultCents)}
-                        {cellOf(data.previousResultCents)}
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                            <tr className="border-t-2 border-ink/30 font-bold">
+                              <td className={cell}>{totalName}</td>
+                              {cellOf(rows.reduce((sum, row) => sum + row.cents, 0))}
+                              {cellOf(data.previousResultCents === null ? null : rows.reduce((sum, row) => sum + (row.previousCents ?? 0), 0))}
+                            </tr>
+                          </tbody>
+                        </table>
+                      </Column>
+                    );
+                  })}
+                </TwoColumns>
+                <ResultLine cents={data.resultCents} />
+                {data.previousResultCents !== null && <ResultLine year={Number(before)} cents={data.previousResultCents} />}
               </Section>
               {chosen && <AccountLinesPanel code={chosen.code} name={chosen.name} from={from} to={to} />}
             </>

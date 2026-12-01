@@ -3,29 +3,21 @@ import { useParams, useSearchParams } from "react-router";
 import type { AccountKind, YearExport } from "../../../shared/ledger-types";
 import { formatEuro } from "../../../shared/money";
 import { Button } from "../../ui/Button";
-import { Loaded, PageTitle, Section, amount, amountHead, cell, head, table, tableScroll } from "../parts";
+import { Loaded, PageTitle, Section, amount, amountHead, cell, head, table } from "../parts";
 import { useAdminData } from "../useAdmin";
 import { ledgerPath } from "./ledger-api";
+import { Column, ResultLine, TwoColumns, resultTitle } from "./TwoColumns";
 import { closedAt, dayMonthYear, dayOf } from "./year-labels";
-
-const BALANCE_KINDS: [title: string, kind: AccountKind][] = [
-  ["Bezittingen", "asset"],
-  ["Schulden", "liability"],
-  ["Eigen vermogen", "equity"],
-];
 
 const euroCell = (cents: number | null) => <td className={amount}>{cents === null ? "" : formatEuro(cents)}</td>;
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title }: { title: string }) {
   return (
-    <>
-      <tr>
-        <th colSpan={3} scope="colgroup" className="px-1.5 pt-4 pb-1 text-left text-sm font-bold text-ink/70 sm:px-3">
-          {title}
-        </th>
-      </tr>
-      {children}
-    </>
+    <tr>
+      <th colSpan={3} scope="colgroup" className="px-1.5 pt-4 pb-1 text-left text-sm font-bold text-ink/70 sm:px-3">
+        {title}
+      </th>
+    </tr>
   );
 }
 
@@ -39,94 +31,112 @@ function TotalRow({ name, cents }: { name: string; cents: [number | null, number
   );
 }
 
-/** The balance on 1 January and on 31 December, side by side. */
+/** A column's table: Rekening and two amount columns headed `first` and `second`. */
+function Amounts({ first, second, children }: { first: string; second: string; children: ReactNode }) {
+  return (
+    <table className={table}>
+      <thead>
+        <tr>
+          <th className={head}>Rekening</th>
+          <th className={amountHead}>{first}</th>
+          <th className={amountHead}>{second}</th>
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  );
+}
+
+/** The balance on 1 January and on 31 December: the assets left, equity and debts right, each with both dates. */
 function Balance({ data }: { data: YearExport }) {
   const begin = new Map(data.opening.rows.map((row) => [row.code, row.cents]));
   const end = new Map(data.closing.rows.map((row) => [row.code, row.cents]));
+  const first = dayMonthYear(data.opening.date);
+  const second = dayMonthYear(data.closing.date);
+  const accountRows = (kind: AccountKind) =>
+    data.accounts
+      .filter((account) => account.kind === kind && (begin.has(account.code) || end.has(account.code)))
+      .map((account) => (
+        <tr key={account.code} className="border-t border-sand">
+          <td className={cell}>{`${account.code} ${account.name}`}</td>
+          {euroCell(begin.get(account.code) ?? 0)}
+          {euroCell(end.get(account.code) ?? 0)}
+        </tr>
+      ));
+  // The result not yet booked, a line per year; a year found at one date only has an empty cell at the other.
+  const unbookedBegin = new Map(data.opening.resultByYear.map((item) => [item.year, item.cents]));
+  const unbookedEnd = new Map(data.closing.resultByYear.map((item) => [item.year, item.cents]));
+  const years = [...new Set([...unbookedBegin.keys(), ...unbookedEnd.keys()])].sort((a, b) => a - b);
   return (
     <Section title="Balans">
-      <div className={tableScroll}>
-        <table className={table}>
-          <thead>
-            <tr>
-              <th className={head}>Rekening</th>
-              <th className={amountHead}>{dayMonthYear(data.opening.date)}</th>
-              <th className={amountHead}>{dayMonthYear(data.closing.date)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {BALANCE_KINDS.map(([title, kind]) => (
-              <Group key={kind} title={title}>
-                {data.accounts
-                  .filter((account) => account.kind === kind && (begin.has(account.code) || end.has(account.code)))
-                  .map((account) => (
-                    <tr key={account.code} className="border-t border-sand">
-                      <td className={cell}>{`${account.code} ${account.name}`}</td>
-                      {euroCell(begin.get(account.code) ?? 0)}
-                      {euroCell(end.get(account.code) ?? 0)}
-                    </tr>
-                  ))}
-                {kind === "asset" && <TotalRow name="Totaal bezittingen" cents={[data.opening.assetsCents, data.closing.assetsCents]} />}
-              </Group>
-            ))}
-            <tr className="border-t border-sand">
-              <td className={cell}>Resultaat nog niet geboekt</td>
-              {euroCell(data.opening.resultCents)}
-              {euroCell(data.closing.resultCents)}
-            </tr>
+      <TwoColumns>
+        <Column title="Bezittingen">
+          <Amounts first={first} second={second}>
+            {accountRows("asset")}
+            <TotalRow name="Totaal bezittingen" cents={[data.opening.assetsCents, data.closing.assetsCents]} />
+          </Amounts>
+        </Column>
+        <Column title="Eigen vermogen en schulden">
+          <Amounts first={first} second={second}>
+            <Group title="Eigen vermogen" />
+            {accountRows("equity")}
+            {years.map((year) => {
+              const [atBegin, atEnd] = [unbookedBegin.get(year) ?? null, unbookedEnd.get(year) ?? null];
+              return (
+                <tr key={year} className="border-t border-sand">
+                  <td className={cell}>{resultTitle(year, atEnd ?? atBegin ?? 0)}</td>
+                  {euroCell(atBegin)}
+                  {euroCell(atEnd)}
+                </tr>
+              );
+            })}
+            <Group title="Schulden" />
+            {accountRows("liability")}
             <TotalRow
-              name="Totaal schulden en eigen vermogen"
+              name="Totaal eigen vermogen en schulden"
               cents={[data.opening.liabilitiesAndEquityCents + data.opening.resultCents, data.closing.liabilitiesAndEquityCents + data.closing.resultCents]}
             />
-          </tbody>
-        </table>
-      </div>
+          </Amounts>
+        </Column>
+      </TwoColumns>
     </Section>
   );
 }
 
-/** The result of the year next to the year before. */
+/** The result of the year next to the year before: costs left, income right, the result in words under both. */
 function Result({ data }: { data: YearExport }) {
   const { result } = data;
   const hasPrevious = result.previousResultCents !== null;
   return (
     <Section title="Winst en verlies">
-      <div className={tableScroll}>
-        <table className={table}>
-          <thead>
-            <tr>
-              <th className={head}>Rekening</th>
-              <th className={amountHead}>{String(data.year)}</th>
-              <th className={amountHead}>{String(data.year - 1)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(
-              [
-                ["Opbrengsten", "income"],
-                ["Kosten", "expense"],
-              ] as const
-            ).map(([title, kind]) => {
-              const rows = result.rows.filter((row) => row.kind === kind);
-              const total = rows.reduce((sum, row) => sum + row.cents, 0);
-              const totalBefore = rows.reduce((sum, row) => sum + (row.previousCents ?? 0), 0);
-              return (
-                <Group key={kind} title={title}>
-                  {rows.map((row) => (
-                    <tr key={row.code} className="border-t border-sand">
-                      <td className={cell}>{`${row.code} ${row.name}`}</td>
-                      {euroCell(row.cents)}
-                      {euroCell(row.previousCents)}
-                    </tr>
-                  ))}
-                  <TotalRow name={`Totaal ${title.toLowerCase()}`} cents={[total, hasPrevious ? totalBefore : null]} />
-                </Group>
-              );
-            })}
-            <TotalRow name="Resultaat" cents={[result.resultCents, result.previousResultCents]} />
-          </tbody>
-        </table>
-      </div>
+      <TwoColumns>
+        {(
+          [
+            ["Kosten", "expense"],
+            ["Opbrengsten", "income"],
+          ] as const
+        ).map(([title, kind]) => {
+          const rows = result.rows.filter((row) => row.kind === kind);
+          const total = rows.reduce((sum, row) => sum + row.cents, 0);
+          const totalBefore = rows.reduce((sum, row) => sum + (row.previousCents ?? 0), 0);
+          return (
+            <Column key={kind} title={title}>
+              <Amounts first={String(data.year)} second={String(data.year - 1)}>
+                {rows.map((row) => (
+                  <tr key={row.code} className="border-t border-sand">
+                    <td className={cell}>{`${row.code} ${row.name}`}</td>
+                    {euroCell(row.cents)}
+                    {euroCell(row.previousCents)}
+                  </tr>
+                ))}
+                <TotalRow name={`Totaal ${title.toLowerCase()}`} cents={[total, hasPrevious ? totalBefore : null]} />
+              </Amounts>
+            </Column>
+          );
+        })}
+      </TwoColumns>
+      <ResultLine cents={result.resultCents} />
+      {result.previousResultCents !== null && <ResultLine year={data.year - 1} cents={result.previousResultCents} />}
     </Section>
   );
 }

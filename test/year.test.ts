@@ -160,6 +160,7 @@ it("carries the balance into the next year", async () => {
     assetsCents: yearEnd.assetsCents,
     liabilitiesAndEquityCents: yearEnd.liabilitiesAndEquityCents + yearEnd.resultCents,
     resultCents: 0,
+    resultByYear: [],
   });
   expect((await balanceReport(env.DB, "2027-01-01")).rows.find((row) => row.code === "1400")!.cents).toBe(479800);
 });
