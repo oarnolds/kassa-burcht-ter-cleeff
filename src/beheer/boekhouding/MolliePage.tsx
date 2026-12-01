@@ -48,9 +48,7 @@ function MonthView({ data, names }: { data: MollieMonth; names: Map<string, stri
           ]}
         />
       </Section>
-      <Section title="Alleen in de kassa" note="Een pinverkoop die Mollie niet heeft. Mollie wordt elke nacht gelezen: een verkoop van vandaag staat hier tot morgen.">
-        <Amounts rows={data.onlyInKassa.map((sale) => ({ key: sale.saleId, label: formatDateNl(sale.date), cents: sale.amountCents }))} />
-      </Section>
+      {/* No "Alleen in de kassa": the kassa books a pin sale only once the server has read at Mollie that it was paid. */}
       <Section title="Alleen bij Mollie" note="Een pinbetaling zonder verkoop in de kassa.">
         <Amounts rows={data.onlyAtMollie.map((payment) => ({ key: payment.paymentId, label: formatDateNl(payment.date), cents: payment.amountCents }))} />
       </Section>

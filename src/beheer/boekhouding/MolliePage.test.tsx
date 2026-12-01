@@ -47,7 +47,9 @@ it("shows the month's pin, the differences and the balance", async () => {
     expect(await screen.findByText("Saldo bij Mollie € 33,20, in de boekhouding € 35,20")).toBeInTheDocument();
     expect(rowIn("Pin", "Pin in de kassa").getByText("€ 4,20")).toBeInTheDocument();
     expect(rowIn("Pin", "Pin bij Mollie").getByText("€ 8,70")).toBeInTheDocument();
-    expect(rowIn("Alleen in de kassa", "21-03-2027").getByText("€ 3,00")).toBeInTheDocument();
+    // The kassa books a pin sale only once the server has read at Mollie that it was paid: one without a payment at
+    // Mollie does not happen, so the page does not ask after it.
+    expect(screen.queryByRole("region", { name: "Alleen in de kassa" })).not.toBeInTheDocument();
     expect(rowIn("Alleen bij Mollie", "23-03-2027").getByText("€ 5,00")).toBeInTheDocument();
     expect(rowIn("Overige betalingen", "8000 Contributie particulier").getByText("€ 32,00")).toBeInTheDocument();
     // An account whose name is not known is shown by its number.
@@ -68,7 +70,6 @@ it("says so when there are no differences", async () => {
   });
   renderAt("/beheer/boekhouding/mollie?maand=2027-03");
   expect(await screen.findByText("Saldo bij Mollie € 33,20, in de boekhouding € 33,20")).toBeInTheDocument();
-  expect(within(screen.getByRole("region", { name: "Alleen in de kassa" })).getByText("Geen.")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Alleen bij Mollie" })).getByText("Geen.")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Overige betalingen" })).getByText("Geen.")).toBeInTheDocument();
   expect(screen.queryByText(/verschil/)).not.toBeInTheDocument();
