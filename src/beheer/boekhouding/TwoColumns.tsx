@@ -15,7 +15,8 @@ export function Column({ title, children }: { title: string; children: ReactNode
       <h3 id={id} className="px-2 text-lg font-bold sm:px-3">
         {title}
       </h3>
-      <div className={tableScroll}>{children}</div>
+      {/* On paper no scrolling, a smaller font and tighter cells, so both amount columns of both sides fit an A4 width. */}
+      <div className={`${tableScroll} print:overflow-visible print:[&_table]:text-xs print:[&_td]:px-1 print:[&_th]:px-1`}>{children}</div>
     </section>
   );
 }
