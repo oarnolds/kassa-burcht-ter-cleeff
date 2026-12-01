@@ -147,7 +147,7 @@ function EntryView({ entry, accounts, history, reload }: { entry: Entry; account
                 {attachment.filename}
               </a>
               <Button onClick={() => void hide(attachment.id)} disabled={busy}>
-                Verbergen
+                Verwijderen
               </Button>
             </li>
           ))}

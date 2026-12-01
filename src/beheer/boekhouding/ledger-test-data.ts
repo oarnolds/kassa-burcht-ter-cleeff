@@ -219,6 +219,6 @@ export const yearChanges = (): YearChange[] => {
   const right = { date: "2027-03-01", description: "Factuur Goodoo", lines: [line("4514", 2500, "schroeven"), line("1010", -2500)] };
   return [
     { id: 4, entryId: "e12", number: 12, at: "2027-03-02T10:00:00.000Z", note: null, before: typed, after: right },
-    { id: 9, entryId: "e12", number: 12, at: "2027-03-05T10:00:00.000Z", note: "bijlage verborgen: oud.pdf", before: right, after: right },
+    { id: 9, entryId: "e12", number: 12, at: "2027-03-05T10:00:00.000Z", note: "bijlage verwijderd: oud.pdf", before: right, after: right },
   ];
 };

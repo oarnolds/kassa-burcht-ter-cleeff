@@ -92,7 +92,7 @@ export async function hideAttachment(env: Env, id: string, now: Date): Promise<v
   await env.DB.batch([
     env.DB
       .prepare(`INSERT INTO ledger_history (entry_id, at, before_json, after_json, note) SELECT ?, ?, ?, ?, ? WHERE ${visibleInOpenYear}`)
-      .bind(entry.id, nowIso, content, content, `bijlage verborgen: ${row.filename}`, id),
+      .bind(entry.id, nowIso, content, content, `bijlage verwijderd: ${row.filename}`, id),
     env.DB.prepare(`UPDATE ledger_attachments SET hidden_at = ? WHERE id = ? AND hidden_at IS NULL AND ${visibleInOpenYear}`).bind(nowIso, id, id),
   ]);
 }

@@ -133,7 +133,7 @@ it("writes every sheet, with Voorlopig for an open year", async () => {
   expect(changes).toContainEqual(["Datum", "Boeking", "Wat ervoor stond", "Wat erna", "Notitie"]);
   const right = "01-03-2027 Factuur Goodoo: 4514 25,00 (schroeven); 1010 -25,00";
   expect(changes).toContainEqual(["02-03-2027", 12, "01-03-2027 Factuur Goodo: 4514 24,00; 1010 -24,00", right]);
-  expect(changes).toContainEqual(["05-03-2027", 12, right, right, "bijlage verborgen: oud.pdf"]);
+  expect(changes).toContainEqual(["05-03-2027", 12, right, right, "bijlage verwijderd: oud.pdf"]);
 
   // An open year says so at the top of every sheet.
   const open = await sheetsOf(await buildWorkbook(yearData({ status: "open", events: [] }), yearEntries(), []));

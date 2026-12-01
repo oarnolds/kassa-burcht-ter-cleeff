@@ -75,7 +75,7 @@ it("hides an attachment but keeps the file", async () => {
   expect((await readAttachment(env, first.id))!.attachment.id).toBe(first.id);
   const history = await entryHistory(env.DB, entry.id);
   expect(history).toHaveLength(1);
-  expect(history[0]).toMatchObject({ at: LATER.toISOString(), note: "bijlage verborgen: bon.pdf" });
+  expect(history[0]).toMatchObject({ at: LATER.toISOString(), note: "bijlage verwijderd: bon.pdf" });
   expect(history[0]!.before).toEqual(history[0]!.after);
   expect(history[0]!.after).toMatchObject({ date: "2027-01-10", description: "Bonnetje", lines: LINES });
   await expect(hideAttachment(env, "bestaat-niet", LATER)).rejects.toMatchObject({ code: "not_found", status: 404 });

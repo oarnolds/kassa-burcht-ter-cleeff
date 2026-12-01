@@ -19,13 +19,13 @@ it("shows what an entry was before it was changed", async () => {
       before: { date: "2027-01-04", description: "Factuur", lines: [{ accountCode: "4514", amountCents: 41280, note: null, assetId: null }, { accountCode: "1010", amountCents: -41280, note: null, assetId: null }] },
       after: { date: "2027-01-04", description: "Factuur Goodoo", lines: entry().lines },
     },
-    { at: "2027-02-02T09:00:00.000Z", note: "bijlage verborgen: bon.pdf", before: null, after: { date: "2027-01-04", description: "Factuur Goodoo", lines: entry().lines } },
+    { at: "2027-02-02T09:00:00.000Z", note: "bijlage verwijderd: bon.pdf", before: null, after: { date: "2027-01-04", description: "Factuur Goodoo", lines: entry().lines } },
   ]);
   renderAt(page);
   expect(await screen.findByRole("heading", { name: /Boeking 7/ })).toBeInTheDocument();
   const history = await screen.findByText(/Gewijzigd op 01-02-2027 11:30: eerst/);
   expect(history).toHaveTextContent("4514 Onderhoud € 412,80");
-  expect(screen.getByText(/bijlage verborgen: bon.pdf/)).toBeInTheDocument();
+  expect(screen.getByText(/bijlage verwijderd: bon.pdf/)).toBeInTheDocument();
 });
 
 it("closes with Sluiten to the list of Boekingen", async () => {
@@ -104,7 +104,7 @@ it("links attachments and hides one", async () => {
   const link = await screen.findByRole("link", { name: "bon.pdf" });
   expect(link).toHaveAttribute("href", `${base}/attachments/a1`);
   expect(link).toHaveAttribute("target", "_blank");
-  await tap("Verbergen");
+  await tap("Verwijderen");
   await waitFor(() => expect(calls("POST")).toHaveLength(1));
   expect(calls("POST")[0]!.url).toBe(`${base}/attachments/a1/hide`);
 });
