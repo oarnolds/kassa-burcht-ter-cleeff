@@ -142,3 +142,19 @@ it("prints a result per year in the begin and the end column of the balance, and
   // No year before: no second line.
   expect(screen.queryByText(/^Resultaat 2026/)).not.toBeInTheDocument();
 });
+
+it("calls the result of a year Resultaat when it changes sign between the begin and the end", async () => {
+  mockLoggedIn();
+  const data = yearData();
+  mockApi({
+    [`${base}/year/2027/export`]: yearData({
+      opening: { ...data.opening, resultCents: 5000, resultByYear: [{ year: 2026, cents: 5000 }], liabilitiesAndEquityCents: data.opening.assetsCents - 5000 },
+      closing: { ...data.closing, resultCents: -3000, resultByYear: [{ year: 2026, cents: -3000 }], liabilitiesAndEquityCents: data.closing.assetsCents + 3000 },
+    }),
+  });
+  renderAt(page);
+  await screen.findByRole("region", { name: "Eigen vermogen en schulden" });
+  expect(cellsOf("Eigen vermogen en schulden", "Resultaat 2026")).toEqual(["Resultaat 2026", eur("€ 50,00"), eur("-€ 30,00")]);
+  expect(screen.queryByText("Winst 2026")).not.toBeInTheDocument();
+  expect(screen.queryByText("Verlies 2026")).not.toBeInTheDocument();
+});

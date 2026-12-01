@@ -84,7 +84,7 @@ function Balance({ data }: { data: YearExport }) {
               const [atBegin, atEnd] = [unbookedBegin.get(year) ?? null, unbookedEnd.get(year) ?? null];
               return (
                 <tr key={year} className="border-t border-sand">
-                  <td className={cell}>{resultTitle(year, atEnd ?? atBegin ?? 0)}</td>
+                  <td className={cell}>{atBegin !== null && atEnd !== null && atBegin > 0 !== atEnd > 0 ? `Resultaat ${year}` : resultTitle(year, atEnd ?? atBegin ?? 0)}</td>
                   {euroCell(atBegin)}
                   {euroCell(atEnd)}
                 </tr>
