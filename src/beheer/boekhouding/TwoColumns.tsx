@@ -50,9 +50,11 @@ export function ReportColumns({ report, open, onOpen }: { report: TwoColumnRepor
               <tbody>
                 {column.lines.map((line, index) =>
                   "group" in line ? (
-                    <tr key={index}>
-                      <th colSpan={2} scope="colgroup" className="px-1.5 pt-4 pb-1 text-left text-sm font-bold text-ink/70 sm:px-3">
-                        {line.group}
+                    // A small heading is a row like the others, as high and with its line above, so the lines of both
+                    // columns stay at the same height.
+                    <tr key={index} className="border-t border-sand">
+                      <th colSpan={2} scope="colgroup" className={`${cell} text-left text-sm font-bold text-ink/70`}>
+                        <span className="inline-flex min-h-11 items-center">{line.group}</span>
                       </th>
                     </tr>
                   ) : (

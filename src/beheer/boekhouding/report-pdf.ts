@@ -24,7 +24,6 @@ const PAD = 6;
 const LOGO = 36;
 const FOOTER_Y = 28;
 const LINE = 24;
-const GROUP = 22;
 const SIZE = 10;
 
 export function reportPage(input: ReportPdfInput, logo: Uint8Array | null): PdfPage {
@@ -46,7 +45,7 @@ export function reportPage(input: ReportPdfInput, logo: Uint8Array | null): PdfP
   // The rows of the longer column must fit between the headings and the totals, the closing line and the footer;
   // a long report gets lower rows, never a second page.
   const room = headingY - 10 - (FOOTER_Y + 24 + (input.report.closing ? 40 : 0) + 34);
-  const needed = Math.max(...input.report.columns.map((column) => column.lines.reduce((sum, line) => sum + ("group" in line ? GROUP : LINE), 0)));
+  const needed = Math.max(...input.report.columns.map((column) => column.lines.length * LINE));
   const scale = Math.min(1, room / Math.max(needed, 1));
 
   let bottom = headingY - 10;
@@ -55,13 +54,15 @@ export function reportPage(input: ReportPdfInput, logo: Uint8Array | null): PdfP
     const right = x + COLUMN - PAD;
     text(x + PAD, headingY, 12.5, "bold", column.title);
     let y = headingY - 10;
+    // Every row as high as the next, a small heading too, each with its line above: row by row, the lines of both
+    // columns stand at the same height.
     for (const line of column.lines) {
+      rule(x, y, 0.75, SAND);
       if ("group" in line) {
-        text(x + PAD, y - 15 * scale, 9, "bold", line.group, GREY);
-        y -= GROUP * scale;
+        text(x + PAD, y - 16 * scale, 9, "bold", line.group, GREY);
+        y -= LINE * scale;
         continue;
       }
-      rule(x, y, 0.75, SAND);
       const amountWidth = textWidth(formatEuro(line.cents), SIZE);
       text(x + PAD, y - 16 * scale, SIZE, "regular", fitText(line.text, SIZE, COLUMN - 3 * PAD - amountWidth - 12));
       amountAt(right, y - 16 * scale, line.cents, "regular", SIZE);

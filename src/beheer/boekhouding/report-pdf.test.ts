@@ -64,6 +64,14 @@ describe("reportPage", () => {
     const leftAmounts = [17310020, -7621239, 2093060].map((cents) => find(items, formatEuro(cents)));
     leftAmounts.forEach((amount) => expect(rightEdge(amount)).toBeCloseTo(rightEdge(leftAmounts[0]!)));
     expect(find(items, formatEuro(0)).y).toBeLessThan(find(items, "Schulden").y);
+    // Row by row at the same height, a small heading counting as a row, and a light line above every row of both.
+    expect(find(items, "Eigen vermogen").y).toBe(find(items, "0130 Speeltoestellen en inventaris").y);
+    expect(find(items, "1400 Eigen vermogen").y).toBe(find(items, "0135 Afschrijving speeltoestellen en inventaris").y);
+    expect(find(items, "Winst 2026").y).toBe(find(items, "1010 ING betaalrekening").y);
+    const lightLines = (x: number) => items.filter((item) => item.kind === "line" && item.width < 1 && item.x1 === x).map((item) => (item as { y1: number }).y1);
+    const [left, rightLines] = [lightLines(find(items, "Bezittingen").x - 6), lightLines(find(items, "Eigen vermogen en schulden").x - 6)];
+    expect(rightLines).toHaveLength(5);
+    expect(rightLines.slice(0, left.length)).toEqual(left);
     // The totals: the same line, though the right column has more lines than the left.
     expect(find(items, "Totaal bezittingen").y).toBe(find(items, "Totaal eigen vermogen en schulden").y);
     const totals = texts(items).filter((item) => item.text === formatEuro(222416_21));

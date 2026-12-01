@@ -59,6 +59,18 @@ for (const width of [1280, 1180]) {
     );
     for (const one of heights) expect(Math.abs(one.height - heights[0]!.height), "every line equally high").toBeLessThan(1);
     await totalsOnOneLine(page, ["Bezittingen", /Totaal bezittingen/], ["Eigen vermogen en schulden", /Totaal eigen vermogen en schulden/]);
+    // The light lines between the rows at the same height left and right, the small headings Eigen vermogen and
+    // Schulden counting as a row: row by row, both columns start and end at the same height.
+    const rowsOf = async (column: Locator) => {
+      const rows = await column.getByRole("row").all();
+      return Promise.all(rows.slice(0, -1).map(box)); // the last row is the total
+    };
+    const [leftRows, rightRows] = [await rowsOf(assets), await rowsOf(right)];
+    for (let i = 0; i < Math.min(leftRows.length, rightRows.length); i++) {
+      expect(Math.abs(leftRows[i]!.y - rightRows[i]!.y), `row ${i + 1} starts at the same height`).toBeLessThan(1);
+      expect(Math.abs(leftRows[i]!.height - rightRows[i]!.height), `row ${i + 1} as high`).toBeLessThan(1);
+    }
+    expect(await right.getByRole("row", { name: "Eigen vermogen", exact: true }).evaluate((row) => getComputedStyle(row).borderTopStyle)).toBe("solid");
 
     // The lines of an account come into view: they are under the whole report.
     await assets.getByRole("button", { name: /1010 ING betaalrekening/ }).click();
