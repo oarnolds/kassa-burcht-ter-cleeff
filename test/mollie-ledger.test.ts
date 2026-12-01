@@ -171,13 +171,13 @@ it("reads a long backlog to the end over three nights, each payment once", async
   expect(await sync("2027-02-13T02:00:00.000Z")).toBe("ok");
   expect(await count("mollie_payments")).toBe(600);
   const first = JSON.parse((await resume())!.value);
-  expect(first).toEqual({ from: expect.stringMatching(/^tr_\d+$/), untilIso: "2026-10-31T23:00:00.000Z" });
+  expect(first).toEqual({ from: expect.stringMatching(/^tr_\d+$/), untilIso: "2026-11-01T23:00:00.000Z" });
 
   // The second night goes on where the first stopped, and is cut short again.
   expect(await sync("2027-02-14T02:00:00.000Z")).toBe("ok");
   expect(await count("mollie_payments")).toBe(1200);
   const second = JSON.parse((await resume())!.value);
-  expect(second).toEqual({ from: expect.stringMatching(/^tr_\d+$/), untilIso: "2026-10-31T23:00:00.000Z" });
+  expect(second).toEqual({ from: expect.stringMatching(/^tr_\d+$/), untilIso: "2026-11-01T23:00:00.000Z" });
   expect(second.from).not.toBe(first.from);
 
   // The third night reads the rest first, then the newest with the calls left over; the note goes.
@@ -532,11 +532,16 @@ it("puts a payment without a rule, a refund and a chargeback of November 2026 in
   expect(await count("bank_lines WHERE account_code = '1030'")).toBe(3);
 });
 
-it("keeps Mollie payments from 1 November 2026 on", async () => {
+it("keeps Mollie payments from 2 November 2026 on: those of 1 November were in the payout e-Boekhouden booked", async () => {
   paid("tr_oct", "1.20", "Dagkaartje", "2026-10-31T10:00:00+00:00");
-  paid("tr_nov", "1.20", "Dagkaartje", "2026-11-01T10:00:00+00:00");
+  // Mollie paid out on 2 November, early in the morning, everything up to and including 1 November; e-Boekhouden
+  // booked that payout as revenue on ING. Booking 1 November here as well counted it twice.
+  paid("tr_1nov", "1.20", "Dagkaartje", "2026-11-01T22:00:00+00:00");
+  paid("tr_nov", "1.20", "Dagkaartje", "2026-11-02T10:00:00+00:00");
   expect(await sync("2026-11-03T02:00:00.000Z")).toBe("ok");
   expect(await payment("tr_oct")).toBeNull();
-  expect((await payment("tr_nov"))?.paid_date).toBe("2026-11-01");
+  expect(await payment("tr_1nov")).toBeNull();
+  expect((await payment("tr_nov"))?.paid_date).toBe("2026-11-02");
   expect(await count("mollie_payments")).toBe(1);
+  expect(await entry("mollie_other", "2026-11-01")).toBeNull();
 });

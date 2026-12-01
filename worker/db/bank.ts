@@ -328,7 +328,7 @@ const toMoneyAccount = (row: AccountRow): MoneyAccount => ({
 
 const today = (now: Date) => businessDate(now.toISOString());
 
-/** The first moment of Mollie in the app, 1 November 2026 00:00 in Amsterdam, as a UTC ISO string. */
+/** The first moment of Mollie in the app, 2 November 2026 00:00 in Amsterdam, as a UTC ISO string. */
 const MOLLIE_START_MOMENT = new Date(Date.parse(endOfDay(shiftDate(MOLLIE_START, -1))) + 1).toISOString();
 
 /**

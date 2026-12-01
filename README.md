@@ -320,7 +320,9 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET --name kassa-burcht-ter-cleeff
 
 ### Mollie
 
-Mollie begint in de app in november 2026. e-Boekhouden boekte elke uitbetaling van Mollie als omzet op ING, de laatste op 2 november 2026; de betalingen daarin staan dus al in de boeken. De app boekt de betalingen die in geen van die uitbetalingen zitten (in de praktijk die vanaf 1 november 2026), en elke uitbetaling die vanaf 25 november op ING binnenkomt. De pagina **Mollie** begint bij november 2026.
+Mollie begint in de app in november 2026. e-Boekhouden boekte elke uitbetaling van Mollie als omzet op ING, de laatste op 2 november 2026; de betalingen daarin staan dus al in de boeken. Die uitbetaling van 2 november bevatte alles tot en met 1 november. De app boekt daarom de betalingen vanaf 2 november 2026, en elke uitbetaling die vanaf 25 november op ING binnenkomt. De pagina **Mollie** begint bij november 2026.
+
+Eerst begon de app op 1 november, en boekte hij de betalingen van die dag (€ 25,80) een tweede keer, in "Mollie overig 1-11-2026". Een **correctieboeking** op 1 november ("Correctie Mollie overig 1-11-2026 …") boekt dat terug; laat beide boekingen staan.
 
 Wat de app elke nacht zelf boekt:
 

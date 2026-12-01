@@ -277,7 +277,8 @@ it("leaves a payout line e-Boekhouden has open with a note", async () => {
 });
 
 it("does not count e-Boekhouden's payout as in transit", async () => {
-  mollie.current.addSettlement({ reference: "05665564.2611.01", amount: "98.12", settledAt: "2026-11-01T06:00:00+00:00", costs: { "2026": { "11": ["1.88"] } } });
+  // As Mollie really did: early on 2 November, the first day of Mollie in the app.
+  mollie.current.addSettlement({ reference: "05665564.2611.01", amount: "98.12", settledAt: "2026-11-02T05:46:48+00:00", costs: { "2026": { "11": ["1.88"] } } });
   expect(await syncSettlements(orgEnv(), new Date("2026-11-27T02:00:00.000Z"))).toBe("ok");
   // Without the list it is on its way (settled on the first day of Mollie in the app) ...
   expect(await payoutsInTransit(env.DB, "2026-11-10")).toBe(10000);

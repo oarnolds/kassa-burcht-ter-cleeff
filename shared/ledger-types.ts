@@ -53,8 +53,11 @@ export type EntryChange = {
 export const LEDGER_START = "2026-01-01";
 /** The first day of bank lines in the app; before it the bank is in e-Boekhouden's auditfile. */
 export const OVERSTAP = "2026-11-25";
-/** The first day of Mollie payments, refunds and chargebacks in the app; earlier ones are in payouts e-Boekhouden booked. */
-export const MOLLIE_START = "2026-11-01";
+/**
+ * The first day of Mollie payments, refunds and chargebacks in the app; earlier ones are in payouts e-Boekhouden booked.
+ * Not 1 November: Mollie's payout of 2 November 2026, early that morning, held everything up to and including 1 November.
+ */
+export const MOLLIE_START = "2026-11-02";
 /**
  * A Mollie payout's reference as ING writes it in a line's description; the reference is capture group 1. Bounded by
  * digits, not words: ING may glue a letter to it ("T05665564.2611.01"), and a longer run of digits is no reference.
