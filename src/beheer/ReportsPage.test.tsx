@@ -81,7 +81,7 @@ it("shows the online sales through Mollie of the month's year, per month and kin
   mockApi({ "/api/admin/reports/month": month, "/api/admin/mollie-online": online });
   renderAt("/beheer/rapporten?maand=2026-07");
   const region = within(await screen.findByRole("region", { name: "Online via Mollie 2026" }));
-  expect(region.getByText("5 betalingen ingelezen, tot en met 26-11-2026.")).toBeInTheDocument();
+  expect(await region.findByText("5 betalingen ingelezen, tot en met 26-11-2026.")).toBeInTheDocument();
   expect(region.getByRole("row", { name: /maart.*€\s26,15.*€\s774,50.*€\s1\.080,00.*€\s0,00.*€\s1\.880,65/ })).toBeInTheDocument();
   expect(region.getByRole("row", { name: /juli.*€\s676,40.*1127.*€\s12,50.*€\s688,90/ })).toBeInTheDocument();
   expect(region.getByRole("row", { name: /Heel 2026.*€\s702,55.*1127.*€\s774,50.*€\s1\.080,00.*€\s12,50.*€\s2\.569,55/ })).toBeInTheDocument();
@@ -101,7 +101,7 @@ it("reads Mollie's export in the browser and sends no names, accounts or BICs", 
   });
   renderAt("/beheer/rapporten?maand=2026-07");
   const region = within(await screen.findByRole("region", { name: "Online via Mollie 2026" }));
-  expect(region.getByText("Nog niets ingelezen voor 2026.")).toBeInTheDocument();
+  expect(await region.findByText("Nog niets ingelezen voor 2026.")).toBeInTheDocument();
   const csv = [
     "Datum,Betaalmethode,Valuta,Bedrag,Status,ID,Omschrijving,Naam consument,Rekening consument,BIC consument",
     "2026-07-04 10:12:00,ideal,EUR,1.80,paidout,tr_aaa111,Burcht ter Cleeff - 3x Dagkaartje,A. Jansen,NL00BANK0123456789,BANKNL2A",
@@ -119,6 +119,7 @@ it("says so when a file is not Mollie's export of payments", async () => {
   mockApi({ "/api/admin/reports/month": month, "/api/admin/mollie-online": nothing });
   renderAt("/beheer/rapporten?maand=2026-07");
   const region = within(await screen.findByRole("region", { name: "Online via Mollie 2026" }));
+  await region.findByText("Nog niets ingelezen voor 2026.");
   await user().upload(region.getByLabelText("Mollie-export inlezen (CSV)"), new File(["Datum;Bedrag\n2026-01-01;1,00"], "iets.csv", { type: "text/csv" }));
   expect(await region.findByText("Dit is geen export van betalingen uit Mollie. Download in Mollie bij Betalingen de export (CSV).")).toBeInTheDocument();
   expect(calls("POST")).toHaveLength(0);
